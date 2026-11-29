@@ -42,6 +42,10 @@ pub fn run() {
             fs_list_dir,
             fs_read_text_file,
             fs_write_text_file,
+            fs_create_file,
+            fs_create_dir,
+            fs_rename,
+            fs_delete,
             fs_search,
             app_version,
             git_status,
@@ -76,6 +80,26 @@ fn fs_read_text_file(path: String) -> Result<String, String> {
 #[tauri::command]
 fn fs_write_text_file(path: String, contents: String) -> Result<(), String> {
     file_explorer::write_text_file(&path, &contents).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn fs_create_file(path: String) -> Result<(), String> {
+    file_explorer::create_file(&path).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn fs_create_dir(path: String) -> Result<(), String> {
+    file_explorer::create_dir(&path).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn fs_rename(from: String, to: String) -> Result<(), String> {
+    file_explorer::rename_path(&from, &to).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn fs_delete(path: String) -> Result<(), String> {
+    file_explorer::delete_to_trash(&path).map_err(|err| err.to_string())
 }
 
 /// Expose the running version to the client status bar.

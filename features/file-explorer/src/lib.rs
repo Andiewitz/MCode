@@ -312,6 +312,34 @@ fn search_file(path: &Path, matcher: &Matcher, hits: &mut Vec<SearchHit>, limit:
     }
 }
 
+/// Create an empty file at `path` (fails if it already exists).
+pub fn create_file(path: &str) -> Result<(), FsError> {
+    use std::fs::OpenOptions;
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    Ok(())
+}
+
+/// Create a directory at `path` (fails if it already exists).
+pub fn create_dir(path: &str) -> Result<(), FsError> {
+    fs::create_dir(path)?;
+    Ok(())
+}
+
+/// Rename or move `from` to `to`.
+pub fn rename_path(from: &str, to: &str) -> Result<(), FsError> {
+    fs::rename(from, to)?;
+    Ok(())
+}
+
+/// Move `path` to the system trash/recycling bin (not a permanent delete).
+pub fn delete_to_trash(path: &str) -> Result<(), FsError> {
+    trash::delete(path).map_err(|err| FsError::Io(std::io::Error::other(err.to_string())))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
