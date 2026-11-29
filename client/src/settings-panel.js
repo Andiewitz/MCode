@@ -1,0 +1,323 @@
+// Settings panel: shell theme, accent, editor theme, and editor preferences.
+// It owns the persisted theme/editor state and applies it to the body, the
+// terminal, and the editor through getters supplied by the composition root.
+
+import { $, el, elSpan } from './dom.js';
+import { KEYS, persist, readJson } from './storage.js';
+import { closeIcon, settingsIcon } from './icons.js';
+import { createPopover, placeBeside } from './popover.js';
+
+const ACCENTS = ['#2F6BEB', '#7C5CFF', '#E5731F', '#1FA37A'];
+const FONT_SIZES = [12, 13, 14, 15];
+const LIGHT_THEMES = new Set(['light', 'warm']);
+const THEME_OPTIONS = [
+  { id: 'dark', label: 'Dark', frame: '#2c2e32', island: '#1e1f22' },
+  { id: 'light', label: 'Light', frame: '#e4e6eb', island: '#ffffff' },
+  { id: 'charcoal', label: 'Charcoal', frame: '#262626', island: '#191919' },
+  { id: 'midnight', label: 'Midnight', frame: '#0d1420', island: '#0a0f18' },
+  { id: 'warm', label: 'Warm', frame: '#e7e1d6', island: '#fcf9f3' },
+];
+const EDITOR_THEME_OPTIONS = [
+  { id: 'auto', label: 'Match shell' },
+  { id: 'prettier', label: 'Prettier' },
+];
+
+const AUTO_PREVIEW = {
+  dark: { k: '#cf8e6d', s: '#6aab73', n: '#2aacb8', f: '#56a8f5' },
+  charcoal: { k: '#cf8e6d', s: '#6aab73', n: '#2aacb8', f: '#56a8f5' },
+  midnight: { k: '#d99a7a', s: '#7ccf8a', n: '#4fc1d4', f: '#79a6ff' },
+  light: { k: '#0033b3', s: '#067d17', n: '#1750eb', f: '#00627a' },
+  warm: { k: '#8a4b00', s: '#2c7a3f', n: '#226b72', f: '#2a5fb0' },
+};
+const PRETTIER_PREVIEW = {
+  dark: { k: '#ff7ab2', s: '#7ee787', n: '#ffa657', f: '#79c0ff' },
+  light: { k: '#d73a49', s: '#22863a', n: '#e36209', f: '#005cc5' },
+};
+
+export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
+  const pop = $('settings-pop');
+  const anchor = $('tool-settings');
+
+  let theme = { theme: 'dark', accent: '#2F6BEB', editorTheme: 'auto' };
+  let editorPrefs = { fontSize: 13, wordWrap: false };
+  let themeSwitchFrame = 0;
+
+  anchor.innerHTML = settingsIcon;
+
+  function load() {
+    theme = readJson(KEYS.THEME, theme);
+    if (!THEME_OPTIONS.some((opt) => opt.id === theme.theme)) theme.theme = 'dark';
+    if (!EDITOR_THEME_OPTIONS.some((opt) => opt.id === theme.editorTheme)) theme.editorTheme = 'auto';
+
+    editorPrefs = readJson(KEYS.EDITOR, editorPrefs);
+    const size = Number(editorPrefs.fontSize);
+    editorPrefs.fontSize = FONT_SIZES.includes(size) ? size : 13;
+    editorPrefs.wordWrap = Boolean(editorPrefs.wordWrap);
+  }
+
+  function applyTheme() {
+    // Theme changes swap many CSS variables at once. Disable transitions for a
+    // frame so every control snaps to the new palette together instead of
+    // animating through a muddy, flickering in-between state.
+    document.body.classList.add('theme-switching');
+    document.body.dataset.theme = theme.theme;
+    document.body.style.setProperty('--accent', theme.accent);
+    document.querySelector('meta[name="color-scheme"]').content = LIGHT_THEMES.has(theme.theme)
+      ? 'light'
+      : 'dark';
+    getTerminal()?.setTheme(theme.theme);
+    const editorTheme = theme.editorTheme === 'prettier' ? `prettier-${theme.theme}` : theme.theme;
+    getEditor()?.setTheme(editorTheme);
+    sync();
+    cancelAnimationFrame(themeSwitchFrame);
+    themeSwitchFrame = requestAnimationFrame(() => {
+      themeSwitchFrame = requestAnimationFrame(() =>
+        document.body.classList.remove('theme-switching')
+      );
+    });
+  }
+
+  function applyEditorPrefs() {
+    getEditor()?.setFontSize(editorPrefs.fontSize);
+    getEditor()?.setWordWrap(editorPrefs.wordWrap);
+  }
+
+  function settingsSection(title, ...children) {
+    const section = el('div', 'settings-section');
+    const head = elSpan('settings-section-title', title);
+    section.append(head, ...children);
+    return section;
+  }
+
+  function settingsRow(label, control) {
+    const row = el('div', 'settings-row');
+    row.append(elSpan('settings-row-label', label), control);
+    return row;
+  }
+
+  function fontSizeSeg() {
+    const wrap = el('div', 'settings-seg');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Editor font size');
+    for (const size of FONT_SIZES) {
+      const btn = el('button', `settings-seg-btn${editorPrefs.fontSize === size ? ' on' : ''}`, String(size));
+      btn.type = 'button';
+      btn.dataset.size = String(size);
+      btn.setAttribute('aria-pressed', String(editorPrefs.fontSize === size));
+      btn.addEventListener('click', () => {
+        editorPrefs.fontSize = size;
+        persist(KEYS.EDITOR, editorPrefs);
+        getEditor()?.setFontSize(size);
+        sync();
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  function wordWrapSwitch() {
+    const btn = el('button', `settings-switch${editorPrefs.wordWrap ? ' on' : ''}`);
+    btn.type = 'button';
+    btn.setAttribute('role', 'switch');
+    btn.setAttribute('aria-checked', String(editorPrefs.wordWrap));
+    btn.setAttribute('aria-label', 'Word wrap');
+    const thumb = el('span', 'settings-switch-thumb');
+    btn.appendChild(thumb);
+    btn.addEventListener('click', () => {
+      editorPrefs.wordWrap = !editorPrefs.wordWrap;
+      persist(KEYS.EDITOR, editorPrefs);
+      getEditor()?.setWordWrap(editorPrefs.wordWrap);
+      sync();
+    });
+    return btn;
+  }
+
+  function editorThemeGrid() {
+    const wrap = el('div', 'editor-themes');
+    const light = LIGHT_THEMES.has(theme.theme);
+    const shell = THEME_OPTIONS.find((opt) => opt.id === theme.theme) ?? THEME_OPTIONS[0];
+    for (const opt of EDITOR_THEME_OPTIONS) {
+      const colors =
+        opt.id === 'prettier'
+          ? PRETTIER_PREVIEW[light ? 'light' : 'dark']
+          : AUTO_PREVIEW[theme.theme] ?? AUTO_PREVIEW.dark;
+      const btn = el('button', `editor-theme-btn${theme.editorTheme === opt.id ? ' on' : ''}`);
+      btn.type = 'button';
+      btn.dataset.editorTheme = opt.id;
+      btn.setAttribute('aria-pressed', theme.editorTheme === opt.id ? 'true' : 'false');
+
+      const preview = el('span', 'editor-preview');
+      preview.style.background = shell.island;
+      const tok = (cls, text, color) => {
+        const span = el('span', cls, text);
+        span.style.color = color;
+        return span;
+      };
+      preview.append(
+        tok('tok-k', 'const', colors.k),
+        tok('tok-f', 'x', colors.f),
+        tok('tok-op', '=', colors.k),
+        tok('tok-n', '42', colors.n),
+        tok('tok-s', '"hi"', colors.s)
+      );
+
+      const text = el('span', 'editor-theme-text');
+      const name = elSpan('editor-theme-name', opt.label);
+      const note = elSpan(
+        'editor-theme-note',
+        opt.id === 'prettier' ? 'Brighter, high-contrast syntax' : `Follows ${shell.label}`
+      );
+      text.append(name, note);
+
+      btn.append(preview, text);
+      btn.addEventListener('click', () => {
+        theme.editorTheme = opt.id;
+        persist(KEYS.THEME, theme);
+        applyTheme();
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  function themeGrid() {
+    const wrap = el('div', 'themes');
+    for (const opt of THEME_OPTIONS) {
+      const btn = el('button', `theme-btn${theme.theme === opt.id ? ' on' : ''}`);
+      btn.type = 'button';
+      btn.dataset.theme = opt.id;
+      btn.setAttribute('aria-pressed', theme.theme === opt.id ? 'true' : 'false');
+      const dot = el('span', 'theme-dot');
+      dot.style.background = `linear-gradient(135deg, ${opt.frame} 0 50%, ${opt.island} 50% 100%)`;
+      const label = el('span', 'theme-name', opt.label);
+      btn.append(dot, label);
+      btn.addEventListener('click', () => {
+        theme.theme = opt.id;
+        persist(KEYS.THEME, theme);
+        applyTheme();
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  function swatchRow() {
+    const wrap = el('div', 'swatches');
+    for (const accent of ACCENTS) {
+      const btn = el('button', `swatch${theme.accent === accent ? ' on' : ''}`);
+      btn.type = 'button';
+      btn.dataset.accent = accent;
+      btn.style.background = accent;
+      btn.setAttribute('aria-label', `Accent ${accent}`);
+      btn.addEventListener('click', () => {
+        theme.accent = accent;
+        persist(KEYS.THEME, theme);
+        applyTheme();
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  function sync() {
+    if (pop.classList.contains('hidden')) return;
+    const light = LIGHT_THEMES.has(theme.theme);
+    const shell = THEME_OPTIONS.find((opt) => opt.id === theme.theme) ?? THEME_OPTIONS[0];
+    for (const btn of pop.querySelectorAll('.theme-btn')) {
+      const on = btn.dataset.theme === theme.theme;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+    for (const btn of pop.querySelectorAll('.swatch')) {
+      btn.classList.toggle('on', btn.dataset.accent === theme.accent);
+    }
+    for (const btn of pop.querySelectorAll('.editor-theme-btn')) {
+      const opt = EDITOR_THEME_OPTIONS.find((item) => item.id === btn.dataset.editorTheme);
+      if (!opt) continue;
+      const on = theme.editorTheme === opt.id;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+      const colors =
+        opt.id === 'prettier'
+          ? PRETTIER_PREVIEW[light ? 'light' : 'dark']
+          : AUTO_PREVIEW[theme.theme] ?? AUTO_PREVIEW.dark;
+      btn.querySelector('.editor-preview').style.background = shell.island;
+      btn.querySelector('.tok-k').style.color = colors.k;
+      btn.querySelector('.tok-f').style.color = colors.f;
+      btn.querySelector('.tok-op').style.color = colors.k;
+      btn.querySelector('.tok-n').style.color = colors.n;
+      btn.querySelector('.tok-s').style.color = colors.s;
+      btn.querySelector('.editor-theme-note').textContent =
+        opt.id === 'prettier' ? 'Brighter, high-contrast syntax' : `Follows ${shell.label}`;
+    }
+    for (const btn of pop.querySelectorAll('.settings-seg-btn')) {
+      const on = Number(btn.dataset.size) === editorPrefs.fontSize;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+    const wrapSwitch = pop.querySelector('.settings-switch');
+    if (wrapSwitch) {
+      wrapSwitch.classList.toggle('on', editorPrefs.wordWrap);
+      wrapSwitch.setAttribute('aria-checked', String(editorPrefs.wordWrap));
+    }
+  }
+
+  function render() {
+    const head = el('div', 'settings-head');
+    const title = elSpan('settings-title', 'Settings');
+    const close = el('button', 'settings-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close settings');
+    close.innerHTML = closeIcon;
+    close.addEventListener('click', hide);
+    head.append(title, close);
+
+    const body = el('div', 'settings-body');
+    body.append(
+      settingsSection(
+        'Themes',
+        elSpan('lbl', 'Shell theme'),
+        themeGrid(),
+        elSpan('lbl', 'Accent'),
+        swatchRow(),
+        elSpan('lbl', 'Editor theme'),
+        editorThemeGrid()
+      ),
+      settingsSection(
+        'Editor',
+        settingsRow('Font size', fontSizeSeg()),
+        settingsRow('Word wrap', wordWrapSwitch())
+      )
+    );
+    pop.replaceChildren(head, body);
+  }
+
+  const popover = createPopover({
+    element: pop,
+    anchor,
+    closeSiblings,
+    render,
+    place: placeBeside,
+  });
+
+  function hide() {
+    popover.hide();
+  }
+
+  return {
+    load,
+    applyTheme,
+    applyEditorPrefs,
+    sync,
+    show: popover.show,
+    hide,
+    toggle: popover.toggle,
+    isOpen: popover.isOpen,
+    get theme() {
+      return theme;
+    },
+    get editorPrefs() {
+      return editorPrefs;
+    },
+  };
+}

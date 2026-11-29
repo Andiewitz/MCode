@@ -275,7 +275,7 @@ pub fn search_dir(
             }
             searched += 1;
             if searched > MAX_SEARCH_FILES {
-                break;
+                return Ok(hits);
             }
             search_file(&path, &matcher, &mut hits, limit);
         }

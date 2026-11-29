@@ -133,7 +133,10 @@ fn terminal_create(
         })
         .map_err(|e| e.to_string())?;
 
+    #[cfg(unix)]
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
+    #[cfg(windows)]
+    let shell = std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string());
     let mut cmd = CommandBuilder::new(shell);
     if let Some(dir) = cwd {
         if !dir.is_empty() {
@@ -278,6 +281,14 @@ fn terminate_session(session: &mut TermSession) {
             thread::sleep(std::time::Duration::from_millis(200));
             signal_group(pid, libc::SIGKILL);
         });
+    }
+    #[cfg(windows)]
+    if let Some(pid) = session.child.process_id() {
+        // Kill the whole process tree (shell + foreground children such as dev
+        // servers) so nothing is left running behind a dead PTY.
+        let _ = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .output();
     }
     let _ = session.child.kill();
 }

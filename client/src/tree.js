@@ -5,6 +5,7 @@
 
 import { invoke, ipcAvailable } from './ipc.js';
 import { chevronDownIcon, folderIcon, fileIcon } from './icons.js';
+import { joinPath } from './path.js';
 
 function el(tag, className, textContent) {
   const node = document.createElement(tag);
@@ -208,7 +209,7 @@ export async function mountFileTree(rootEl, { rootPath, onOpen, onStatus }) {
         gitByPath = new Map();
         const rootPrefix = rootEl.querySelector('.tree-node.root')?.dataset.path ?? '';
         for (const change of changes) {
-          const abs = `${rootPrefix}/${change.path}`;
+          const abs = joinPath(rootPrefix, change.path);
           gitByPath.set(abs, change.code);
         }
       }
