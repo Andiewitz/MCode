@@ -10,9 +10,9 @@ import { createTerminal } from './terminal.js';
 import { applyProjectSwitch } from './project-switch.js';
 import { initLayout } from './layout.js';
 import { $ } from './dom.js';
-import { baseName } from './path.js';
+import { baseName, joinPath } from './path.js';
 import { KEYS, persist, readJson } from './storage.js';
-import { searchIcon, filePlusIcon, collapseIcon } from './icons.js';
+import { searchIcon, filePlusIcon, collapseIcon, folderIcon } from './icons.js';
 import { createOutput } from './output.js';
 import { createProblemsPanel } from './problems.js';
 import { createStatusBar } from './statusbar.js';
@@ -89,6 +89,15 @@ projects = createProjectsPanel({
 menu = createMenuPopover({
   getVersion: () => version,
   onSettings: () => settings.show(),
+  onWebSearch: async () => {
+    const query = window.prompt('Web search:');
+    if (!query) return;
+    try {
+      await invoke('open_url', { url: `https://www.google.com/search?q=${encodeURIComponent(query)}` });
+    } catch (err) {
+      setStatus(`Web search failed: ${err}`);
+    }
+  },
   closeSiblings: () => {
     settings?.hide();
     projects?.hide();
@@ -116,6 +125,17 @@ async function openFileFromTree(entry) {
   } catch (err) {
     setStatus(`Could not open ${entry.name}: ${err}`);
   }
+}
+
+async function refreshTree() {
+  if (!rootPath) return;
+  tree = await mountFileTree($('file-tree'), {
+    rootPath,
+    onOpen: openFileFromTree,
+    onStatus: setStatus,
+    requestRefresh: refreshTree,
+  });
+  if (window.__mcode) window.__mcode.tree = tree;
 }
 
 async function switchProject(path) {
@@ -149,6 +169,7 @@ async function switchProject(path) {
           rootPath: next,
           onOpen: openFileFromTree,
           onStatus: setStatus,
+          requestRefresh: refreshTree,
         }),
       onTree: (nextTree) => {
         tree = nextTree;
@@ -203,6 +224,7 @@ async function init() {
 
   $('header-search-btn').innerHTML = searchIcon;
   $('tree-new-file').innerHTML = filePlusIcon;
+  $('tree-new-folder').innerHTML = folderIcon;
   $('tree-collapse').innerHTML = collapseIcon;
   shell.decorate();
 
@@ -249,6 +271,7 @@ async function init() {
       rootPath: null,
       onOpen: openFileFromTree,
       onStatus: setStatus,
+      requestRefresh: refreshTree,
     });
     // Debug/e2e hook: drive the shell from tests without Tauri IPC.
     window.__mcode = { editor, terminal, tree };
@@ -298,6 +321,7 @@ async function init() {
     rootPath,
     onOpen: openFileFromTree,
     onStatus: setStatus,
+    requestRefresh: refreshTree,
   });
 
   // Debug/e2e hook: drive the shell from tests without Tauri IPC.
@@ -326,9 +350,32 @@ $('branch-chip').addEventListener('click', () => {
 $('run-chip').addEventListener('click', () => runPanel.run(runPanel.presets[0]));
 $('header-search-btn').addEventListener('click', () => shell.setSideTool('search'));
 $('tree-collapse').addEventListener('click', () => tree?.collapseAll());
-$('tree-new-file').addEventListener('click', () =>
-  setStatus('New-file flow is on the roadmap — create it from your file manager for now')
-);
+$('tree-new-folder').addEventListener('click', async () => {
+  if (!rootPath) return setStatus('Open a project first');
+  const name = window.prompt('New folder name:');
+  if (!name) return;
+  const path = joinPath(rootPath, name.trim());
+  try {
+    await invoke('fs_create_dir', { path });
+    await refreshTree();
+    setStatus(`Created folder ${name}`);
+  } catch (err) {
+    setStatus(`Create folder failed: ${err}`);
+  }
+});
+$('tree-new-file').addEventListener('click', async () => {
+  if (!rootPath) return setStatus('Open a project first');
+  const name = window.prompt('New file name:');
+  if (!name) return;
+  const path = joinPath(rootPath, name.trim());
+  try {
+    await invoke('fs_create_file', { path });
+    await refreshTree();
+    setStatus(`Created ${name}`);
+  } catch (err) {
+    setStatus(`Create file failed: ${err}`);
+  }
+});
 $('run-add').addEventListener('click', () =>
   setStatus('Custom run configurations are on the roadmap')
 );

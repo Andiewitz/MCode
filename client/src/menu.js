@@ -12,7 +12,7 @@ function menuRow(text, action) {
   return btn;
 }
 
-export function createMenuPopover({ getVersion, onSettings, closeSiblings }) {
+export function createMenuPopover({ getVersion, onSettings, onWebSearch, closeSiblings }) {
   const pop = $('menu-pop');
   const anchor = $('menu-btn');
 
@@ -29,6 +29,10 @@ export function createMenuPopover({ getVersion, onSettings, closeSiblings }) {
         menuRow('Settings', () => {
           popover.hide();
           onSettings();
+        }),
+        menuRow('Web Search', () => {
+          popover.hide();
+          onWebSearch?.();
         }),
         elSpan('menu-note', `MCode ${version ? `v${version}` : ''}`.trim()),
         menuRow('Reload UI', () => location.reload())

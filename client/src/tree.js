@@ -6,6 +6,7 @@
 import { invoke, ipcAvailable } from './ipc.js';
 import { chevronDownIcon, folderIcon, fileIcon } from './icons.js';
 import { joinPath } from './path.js';
+import { joinPath } from './path.js';
 
 function el(tag, className, textContent) {
   const node = document.createElement(tag);
@@ -69,6 +70,19 @@ function fileNode(entry, onOpen, depth) {
   row.appendChild(icon);
   row.appendChild(el('span', 'label', entry.name));
   row.addEventListener('click', () => onOpen(entry));
+  row.addEventListener('dblclick', async (event) => {
+    event.stopPropagation();
+    const next = window.prompt('Rename:', entry.name);
+    if (!next || next === entry.name) return;
+    const parent = entry.path.replace(/[\\/][^\\/]*$/, '');
+    const newPath = joinPath(parent, next.trim());
+    try {
+      await invoke('fs_rename', { from: entry.path, to: newPath });
+      requestRefresh?.();
+    } catch (err) {
+      onStatus(`Rename failed: ${err}`);
+    }
+  });
   return row;
 }
 
@@ -133,6 +147,23 @@ function dirNode(entry, onOpen, onStatus, depth) {
     }
   });
 
+  if (!isRoot) {
+    row.addEventListener('dblclick', async (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+      const next = window.prompt('Rename:', entry.name);
+      if (!next || next === entry.name) return;
+      const parent = entry.path.replace(/[\\/][^\\/]*$/, '');
+      const newPath = joinPath(parent, next.trim());
+      try {
+        await invoke('fs_rename', { from: entry.path, to: newPath });
+        requestRefresh?.();
+      } catch (err) {
+        onStatus(`Rename failed: ${err}`);
+      }
+    });
+  }
+
   const wrapper = el('div', 'tree-entry');
   wrapper.appendChild(row);
   wrapper.appendChild(children);
@@ -144,7 +175,7 @@ function dirNode(entry, onOpen, onStatus, depth) {
  * Calls `onStatus(message)` on failures, `onOpen(entry)` on file click.
  * Returns `{ setActiveFile(path), setGitStatus(changes), collapseAll() }`.
  */
-export async function mountFileTree(rootEl, { rootPath, onOpen, onStatus }) {
+export async function mountFileTree(rootEl, { rootPath, onOpen, onStatus, requestRefresh }) {
   rootEl.replaceChildren();
 
   if (!ipcAvailable()) {
