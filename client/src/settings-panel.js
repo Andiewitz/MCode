@@ -3,9 +3,12 @@
 // terminal, and the editor through getters supplied by the composition root.
 
 import { $, el, elSpan } from './dom.js';
+import { invoke } from './ipc.js';
 import { KEYS, persist, readJson } from './storage.js';
-import { closeIcon, settingsIcon } from './icons.js';
+import { closeIcon, settingsIcon, githubIcon, externalIcon, chevronLeftIcon } from './icons.js';
 import { createPopover, placeBeside } from './popover.js';
+
+const REPO_URL = 'https://github.com/Andiewitz/MCode';
 
 // Each accent carries the ink that stays readable on top of it.
 const ACCENTS = [
@@ -58,6 +61,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   let theme = { theme: 'dark', accent: DEFAULT_ACCENT.value, editorTheme: 'auto' };
   let editorPrefs = { fontSize: 13, wordWrap: false };
   let themeSwitchFrame = 0;
+  let view = 'appearance';
 
   anchor.innerHTML = settingsIcon;
 
@@ -282,34 +286,91 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     }
   }
 
+  function iconSpan(className, html) {
+    const span = el('span', className);
+    span.innerHTML = html;
+    return span;
+  }
+
+  function navRow({ icon, label, trail, active = false, onClick }) {
+    const btn = el('button', `qs-item${active ? ' on' : ''}`);
+    btn.type = 'button';
+    if (active) btn.setAttribute('aria-current', 'true');
+    btn.append(iconSpan('qs-icon', icon), el('span', 'qs-label', label));
+    if (trail) btn.appendChild(iconSpan('qs-trail', trail));
+    if (onClick) btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  async function openRepo() {
+    hide();
+    try {
+      await invoke('open_url', { url: REPO_URL });
+    } catch {
+      window.open(REPO_URL, '_blank', 'noopener');
+    }
+  }
+
+  function backRow() {
+    const btn = el('button', 'qs-item qs-back');
+    btn.type = 'button';
+    btn.append(iconSpan('qs-icon', chevronLeftIcon), el('span', 'qs-label', 'Appearance'));
+    btn.addEventListener('click', () => {
+      view = 'appearance';
+      render();
+    });
+    return btn;
+  }
+
   function render() {
     const head = el('div', 'settings-head');
-    const title = elSpan('settings-title', 'Settings');
+    const title = elSpan('settings-title', view === 'settings' ? 'Settings' : 'Quick settings');
     const close = el('button', 'settings-close');
     close.type = 'button';
-    close.setAttribute('aria-label', 'Close settings');
+    close.setAttribute('aria-label', 'Close quick settings');
     close.innerHTML = closeIcon;
     close.addEventListener('click', hide);
     head.append(title, close);
 
     const body = el('div', 'settings-body');
-    body.append(
-      settingsSection(
-        'Themes',
-        elSpan('lbl', 'Shell theme'),
-        themeGrid(),
-        elSpan('lbl', 'Accent'),
-        swatchRow(),
-        elSpan('lbl', 'Editor theme'),
-        editorThemeGrid()
-      ),
-      settingsSection(
-        'Editor',
-        settingsRow('Font size', fontSizeSeg()),
-        settingsRow('Word wrap', wordWrapSwitch())
-      )
+    if (view === 'settings') {
+      body.append(
+        backRow(),
+        settingsSection(
+          'Editor',
+          settingsRow('Font size', fontSizeSeg()),
+          settingsRow('Word wrap', wordWrapSwitch())
+        )
+      );
+    } else {
+      body.append(
+        settingsSection(
+          'Appearance',
+          elSpan('lbl', 'Theme'),
+          themeGrid(),
+          elSpan('lbl', 'Accent'),
+          swatchRow(),
+          elSpan('lbl', 'Editor theme'),
+          editorThemeGrid()
+        )
+      );
+    }
+
+    const foot = el('div', 'settings-foot');
+    foot.append(
+      navRow({ icon: githubIcon, label: 'GitHub', trail: externalIcon, onClick: openRepo }),
+      navRow({
+        icon: settingsIcon,
+        label: 'Settings',
+        active: view === 'settings',
+        onClick: () => {
+          view = 'settings';
+          render();
+        },
+      })
     );
-    pop.replaceChildren(head, body);
+
+    pop.replaceChildren(head, body, foot);
   }
 
   const popover = createPopover({

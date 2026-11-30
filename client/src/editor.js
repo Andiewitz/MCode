@@ -467,12 +467,6 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
           node.appendChild(closeBtn);
         }
 
-        if (index === activeIndex) {
-          const underline = document.createElement('span');
-          underline.className = 'underline';
-          node.appendChild(underline);
-        }
-
         node.addEventListener('click', () => activate(index));
         node.addEventListener('keydown', (event) => {
           if (event.key === 'Enter' || event.key === ' ') {

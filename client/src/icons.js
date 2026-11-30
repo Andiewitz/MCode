@@ -78,6 +78,14 @@ export const chevronDownIcon = svg('<path d="M6 9l6 6 6-6"/>', 12, 2.2);
 
 export const chevronRightIcon = svg('<path d="M9 6l6 6-6 6"/>', 12, 2.2);
 
+export const chevronLeftIcon = svg('<path d="M15 6l-6 6 6 6"/>', 14, 2);
+
+export const externalIcon = svg(
+  '<path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  14,
+  1.8
+);
+
 export const collapseIcon = svg('<path d="M7 9l5-5 5 5M7 15l5 5 5-5"/>', 15, 1.8);
 
 export const refreshIcon = svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>', 15, 1.8);
