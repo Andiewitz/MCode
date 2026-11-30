@@ -16,6 +16,7 @@ const THEME_OPTIONS = [
   { id: 'charcoal', label: 'Charcoal', frame: '#262626', island: '#191919' },
   { id: 'midnight', label: 'Midnight', frame: '#0d1420', island: '#0a0f18' },
   { id: 'warm', label: 'Warm', frame: '#e7e1d6', island: '#fcf9f3' },
+  { id: 'frosted', label: 'Frosted', frame: '#0b1220', island: 'rgba(255,255,255,0.08)' },
 ];
 const EDITOR_THEME_OPTIONS = [
   { id: 'auto', label: 'Match shell' },
@@ -28,6 +29,7 @@ const AUTO_PREVIEW = {
   midnight: { k: '#d99a7a', s: '#7ccf8a', n: '#4fc1d4', f: '#79a6ff' },
   light: { k: '#0033b3', s: '#067d17', n: '#1750eb', f: '#00627a' },
   warm: { k: '#8a4b00', s: '#2c7a3f', n: '#226b72', f: '#2a5fb0' },
+  frosted: { k: '#fdba74', s: '#86efac', n: '#67e8f9', f: '#93c5fd' },
 };
 const PRETTIER_PREVIEW = {
   dark: { k: '#ff7ab2', s: '#7ee787', n: '#ffa657', f: '#79c0ff' },
