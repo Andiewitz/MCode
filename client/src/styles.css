@@ -82,6 +82,40 @@
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
   mix-blend-mode: overlay;
 }
+/* Paper: the daylight counterpart of Default — stone page, white glass,
+   sage accent, same shape language. */
+[data-theme='paper'] {
+  --frame: #e2e5d9;
+  --island: rgba(255, 255, 255, 0.82);
+  --island-2: rgba(252, 253, 249, 0.95);
+  --text: #34382f;
+  --text-strong: #14170f;
+  --text-dim: #6c7169;
+  --hover: rgba(24, 34, 18, 0.05);
+  --sel: rgba(24, 34, 18, 0.08);
+  --line: rgba(24, 34, 18, 0.1);
+  --line-hi: rgba(24, 34, 18, 0.04);
+  --blue: #2a5fb0;
+  --green: #2c7a3f;
+  --amber: #8a6200;
+  --red: #b83a34;
+  --k: #8a4b00;
+  --s: #2c7a3f;
+  --n: #226b72;
+  --f: #2a5fb0;
+  --c: #7b7265;
+  --p: #8a3f8f;
+  --island-blur: blur(22px) saturate(115%);
+  --island-border: rgba(24, 34, 18, 0.12);
+  --island-shadow: 0 1px 2px rgba(28, 38, 22, 0.06);
+  --island-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 180px);
+  --editor-bg: transparent;
+  --app-glow:
+    radial-gradient(1100px 760px at 6% -12%, rgba(160, 190, 140, 0.42), transparent 62%),
+    radial-gradient(900px 640px at 102% 104%, rgba(111, 180, 190, 0.24), transparent 58%),
+    linear-gradient(180deg, #e9ece1 0%, #dee2d4 100%);
+}
+
 [data-theme] {
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
   --accent-soft-14: color-mix(in srgb, var(--accent) 14%, transparent);

@@ -103,6 +103,50 @@ const THEMES = {
   },
 };
 
+THEMES.paper = {
+  base: 'vs',
+  colors: {
+    'editor.background': '#FBFCF8',
+    'editor.foreground': '#34382F',
+    'editorLineNumber.foreground': '#6C7169',
+    'editorLineNumber.activeForeground': '#34382F',
+    'editor.lineHighlightBackground': '#1e2a1410',
+    'editor.selectionBackground': '#CFE0C4',
+    'editor.inactiveSelectionBackground': '#DDE7D4',
+    'editorCursor.foreground': '#4E653F',
+    'editorIndentGuide.background1': '#1e2a1412',
+    'editorBracketMatch.background': '#DBE7D0',
+    'editorBracketMatch.border': '#7F9A6F',
+    'editorWidget.background': '#F2F4EC',
+    'editorWidget.border': '#1e2a1417',
+    'editorSuggestWidget.background': '#F2F4EC',
+    'editorHoverWidget.background': '#F2F4EC',
+    'input.background': '#F2F4EC',
+    'scrollbarSlider.background': '#1e2a1414',
+    'scrollbarSlider.hoverBackground': '#1e2a141f',
+    'scrollbarSlider.activeBackground': '#1e2a1429',
+    'editorOverviewRuler.border': '#00000000',
+  },
+  rules: [
+    { token: '', foreground: '34382F' },
+    { token: 'keyword', foreground: '8A4B00' },
+    { token: 'string', foreground: '2C7A3F' },
+    { token: 'string.escape', foreground: '226B72' },
+    { token: 'number', foreground: '226B72' },
+    { token: 'comment', foreground: '7B7265', fontStyle: 'italic' },
+    { token: 'type', foreground: '2A5FB0' },
+    { token: 'type.identifier', foreground: '2A5FB0' },
+    { token: 'function', foreground: '2A5FB0' },
+    { token: 'identifier', foreground: '34382F' },
+    { token: 'delimiter', foreground: '34382F' },
+    { token: 'operator', foreground: '34382F' },
+    { token: 'tag', foreground: '226B72' },
+    { token: 'attribute.name', foreground: '8A3F8F' },
+    { token: 'attribute.value', foreground: '2C7A3F' },
+    { token: 'regexp', foreground: '226B72' },
+  ],
+};
+
 const PRETTIER_DARK_RULES = [
   { token: '', foreground: 'E6EDF3' },
   { token: 'keyword', foreground: 'FF7AB2' },
@@ -134,6 +178,39 @@ THEMES['prettier-dark'] = {
     'editorCursor.foreground': '#FF7AB2',
   },
   rules: PRETTIER_DARK_RULES,
+};
+
+const PRETTIER_LIGHT_RULES = [
+  { token: '', foreground: '24292E' },
+  { token: 'keyword', foreground: 'D73A49' },
+  { token: 'keyword.control', foreground: 'D73A49' },
+  { token: 'string', foreground: '22863A' },
+  { token: 'string.escape', foreground: 'E36209' },
+  { token: 'number', foreground: 'E36209' },
+  { token: 'constant', foreground: 'E36209' },
+  { token: 'comment', foreground: '6A737D', fontStyle: 'italic' },
+  { token: 'type', foreground: '6F42C1' },
+  { token: 'type.identifier', foreground: '6F42C1' },
+  { token: 'namespace', foreground: '6F42C1' },
+  { token: 'function', foreground: '005CC5' },
+  { token: 'identifier', foreground: '24292E' },
+  { token: 'variable', foreground: '24292E' },
+  { token: 'delimiter', foreground: '24292E' },
+  { token: 'operator', foreground: 'D73A49' },
+  { token: 'tag', foreground: '22863A' },
+  { token: 'attribute.name', foreground: '6F42C1' },
+  { token: 'attribute.value', foreground: '22863A' },
+  { token: 'regexp', foreground: 'E36209' },
+];
+
+THEMES['prettier-paper'] = {
+  base: 'vs',
+  colors: {
+    ...THEMES.paper.colors,
+    'editorBracketMatch.border': '#D73A49',
+    'editorCursor.foreground': '#D73A49',
+  },
+  rules: PRETTIER_LIGHT_RULES,
 };
 
 function defineMcodeTheme(monaco) {
