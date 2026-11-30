@@ -448,9 +448,30 @@ body.theme-switching *::after {
   width: 15px;
   height: 15px;
 }
-.wg .caret-dn svg {
-  width: 12px;
-  height: 12px;
+.win-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+}
+.win-btn {
+  width: 30px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.win-btn:hover {
+  background: var(--hover, rgba(255, 255, 255, 0.08));
+  color: var(--text-strong, #fff);
+}
+.win-close:hover {
+  background: #e81123;
+  color: #fff;
 }
 
 /* --- body + left rail ------------------------------------------------- */

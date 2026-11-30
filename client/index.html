@@ -16,7 +16,7 @@
   <body data-theme="dark">
     <div id="app">
       <!-- window header -->
-      <header id="win-header">
+      <header id="win-header" data-tauri-drag-region>
         <button id="menu-btn" class="ib ib-lg" type="button" aria-label="Main menu" aria-haspopup="menu" aria-expanded="false"></button>
         <button id="project-chip" class="wg" type="button" aria-label="Projects" aria-haspopup="menu" aria-expanded="false" title="Switch project">
           <span class="wg-icon" id="project-icon"></span>
@@ -39,6 +39,12 @@
         </button>
         <button id="header-search-btn" class="ib ib-lg" type="button" aria-label="Search everywhere" title="Search (Ctrl+Shift+F)"></button>
         <button id="terminal-dock-btn" class="ib ib-lg" type="button" aria-label="Toggle terminal sidebar" aria-pressed="false" title="Toggle terminal sidebar"></button>
+        <div class="header-spacer"></div>
+        <div class="win-controls">
+          <button id="win-min" class="win-btn" type="button" aria-label="Minimize">—</button>
+          <button id="win-max" class="win-btn" type="button" aria-label="Maximize">□</button>
+          <button id="win-close" class="win-btn win-close" type="button" aria-label="Close">✕</button>
+        </div>
       </header>
 
       <!-- body -->
