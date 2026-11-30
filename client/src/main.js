@@ -388,5 +388,10 @@ const appWindow = window.__TAURI__?.window?.getCurrentWindow?.();
 $('win-min')?.addEventListener('click', () => appWindow?.minimize());
 $('win-max')?.addEventListener('click', () => appWindow?.toggleMaximize());
 $('win-close')?.addEventListener('click', () => appWindow?.close());
+document.querySelectorAll('#win-header button, #win-header .wg, #win-header .remote-chip').forEach((el) => {
+  el.setAttribute('data-tauri-drag-region', 'false');
+});
 
-init();
+init().catch((err) => {
+  document.body.innerHTML = `<pre style="color:#fff;padding:16px">Init failed: ${err?.stack || err}</pre>`;
+});
