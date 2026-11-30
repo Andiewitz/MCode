@@ -33,15 +33,8 @@ function accentInk(value) {
   return match ? match.ink : '#ffffff';
 }
 const FONT_SIZES = [12, 13, 14, 15];
-const LIGHT_THEMES = new Set(['light', 'warm']);
 const THEME_OPTIONS = [
-  { id: 'dark', label: 'Dark', frame: '#0a0b0a', island: 'rgba(24,26,23,0.8)' },
-  { id: 'light', label: 'Light', frame: '#e4e6eb', island: '#ffffff' },
-  { id: 'charcoal', label: 'Charcoal', frame: '#262626', island: '#191919' },
-  { id: 'midnight', label: 'Midnight', frame: '#0d1420', island: '#0a0f18' },
-  { id: 'warm', label: 'Warm', frame: '#e7e1d6', island: '#fcf9f3' },
-  { id: 'frosted', label: 'Frosted', frame: '#0b1220', island: 'rgba(255,255,255,0.08)' },
-  { id: 'matte', label: 'Matte', frame: '#000000', island: '#1c1d1c' },
+  { id: 'dark', label: 'Default', frame: '#0a0b0a', island: 'rgba(24,26,23,0.8)' },
 ];
 const EDITOR_THEME_OPTIONS = [
   { id: 'auto', label: 'Match shell' },
@@ -50,16 +43,9 @@ const EDITOR_THEME_OPTIONS = [
 
 const AUTO_PREVIEW = {
   dark: { k: '#d3a08a', s: '#9acd8f', n: '#6fc2c8', f: '#7fb6f0' },
-  charcoal: { k: '#cf8e6d', s: '#6aab73', n: '#2aacb8', f: '#56a8f5' },
-  midnight: { k: '#d99a7a', s: '#7ccf8a', n: '#4fc1d4', f: '#79a6ff' },
-  light: { k: '#0033b3', s: '#067d17', n: '#1750eb', f: '#00627a' },
-  warm: { k: '#8a4b00', s: '#2c7a3f', n: '#226b72', f: '#2a5fb0' },
-  frosted: { k: '#fdba74', s: '#86efac', n: '#67e8f9', f: '#93c5fd' },
-  matte: { k: '#7cff3f', s: '#86efac', n: '#67e8f9', f: '#93c5fd' },
 };
 const PRETTIER_PREVIEW = {
   dark: { k: '#ff7ab2', s: '#7ee787', n: '#ffa657', f: '#79c0ff' },
-  light: { k: '#d73a49', s: '#22863a', n: '#e36209', f: '#005cc5' },
 };
 
 export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
@@ -97,9 +83,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     document.body.dataset.theme = theme.theme;
     document.body.style.setProperty('--accent', theme.accent);
     document.body.style.setProperty('--accent-ink', accentInk(theme.accent));
-    document.querySelector('meta[name="color-scheme"]').content = LIGHT_THEMES.has(theme.theme)
-      ? 'light'
-      : 'dark';
+    document.querySelector('meta[name="color-scheme"]').content = 'dark';
     getTerminal()?.setTheme(theme.theme);
     const editorTheme = theme.editorTheme === 'prettier' ? `prettier-${theme.theme}` : theme.theme;
     getEditor()?.setTheme(editorTheme);
@@ -169,12 +153,11 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
 
   function editorThemeGrid() {
     const wrap = el('div', 'editor-themes');
-    const light = LIGHT_THEMES.has(theme.theme);
     const shell = THEME_OPTIONS.find((opt) => opt.id === theme.theme) ?? THEME_OPTIONS[0];
     for (const opt of EDITOR_THEME_OPTIONS) {
       const colors =
         opt.id === 'prettier'
-          ? PRETTIER_PREVIEW[light ? 'light' : 'dark']
+          ? PRETTIER_PREVIEW.dark
           : AUTO_PREVIEW[theme.theme] ?? AUTO_PREVIEW.dark;
       const btn = el('button', `editor-theme-btn${theme.editorTheme === opt.id ? ' on' : ''}`);
       btn.type = 'button';
@@ -257,7 +240,6 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
 
   function sync() {
     if (pop.classList.contains('hidden')) return;
-    const light = LIGHT_THEMES.has(theme.theme);
     const shell = THEME_OPTIONS.find((opt) => opt.id === theme.theme) ?? THEME_OPTIONS[0];
     for (const btn of pop.querySelectorAll('.theme-btn')) {
       const on = btn.dataset.theme === theme.theme;
@@ -276,7 +258,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
       btn.setAttribute('aria-pressed', String(on));
       const colors =
         opt.id === 'prettier'
-          ? PRETTIER_PREVIEW[light ? 'light' : 'dark']
+          ? PRETTIER_PREVIEW.dark
           : AUTO_PREVIEW[theme.theme] ?? AUTO_PREVIEW.dark;
       btn.querySelector('.editor-preview').style.background = shell.island;
       btn.querySelector('.tok-k').style.color = colors.k;
