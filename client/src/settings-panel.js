@@ -7,11 +7,24 @@ import { KEYS, persist, readJson } from './storage.js';
 import { closeIcon, settingsIcon } from './icons.js';
 import { createPopover, placeBeside } from './popover.js';
 
-const ACCENTS = ['#2F6BEB', '#7C5CFF', '#E5731F', '#1FA37A'];
+// Each accent carries the ink that stays readable on top of it.
+const ACCENTS = [
+  { value: '#B5CEA5', ink: '#10140f' },
+  { value: '#2F6BEB', ink: '#ffffff' },
+  { value: '#7C5CFF', ink: '#ffffff' },
+  { value: '#E5731F', ink: '#ffffff' },
+  { value: '#1FA37A', ink: '#ffffff' },
+];
+const DEFAULT_ACCENT = ACCENTS[0];
+
+function accentInk(value) {
+  const match = ACCENTS.find((a) => a.value.toLowerCase() === String(value).toLowerCase());
+  return match ? match.ink : '#ffffff';
+}
 const FONT_SIZES = [12, 13, 14, 15];
 const LIGHT_THEMES = new Set(['light', 'warm']);
 const THEME_OPTIONS = [
-  { id: 'dark', label: 'Dark', frame: '#2c2e32', island: '#1e1f22' },
+  { id: 'dark', label: 'Dark', frame: '#0a0b0a', island: 'rgba(24,26,23,0.8)' },
   { id: 'light', label: 'Light', frame: '#e4e6eb', island: '#ffffff' },
   { id: 'charcoal', label: 'Charcoal', frame: '#262626', island: '#191919' },
   { id: 'midnight', label: 'Midnight', frame: '#0d1420', island: '#0a0f18' },
@@ -25,7 +38,7 @@ const EDITOR_THEME_OPTIONS = [
 ];
 
 const AUTO_PREVIEW = {
-  dark: { k: '#cf8e6d', s: '#6aab73', n: '#2aacb8', f: '#56a8f5' },
+  dark: { k: '#d3a08a', s: '#9acd8f', n: '#6fc2c8', f: '#7fb6f0' },
   charcoal: { k: '#cf8e6d', s: '#6aab73', n: '#2aacb8', f: '#56a8f5' },
   midnight: { k: '#d99a7a', s: '#7ccf8a', n: '#4fc1d4', f: '#79a6ff' },
   light: { k: '#0033b3', s: '#067d17', n: '#1750eb', f: '#00627a' },
@@ -42,7 +55,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   const pop = $('settings-pop');
   const anchor = $('tool-settings');
 
-  let theme = { theme: 'dark', accent: '#2F6BEB', editorTheme: 'auto' };
+  let theme = { theme: 'dark', accent: DEFAULT_ACCENT.value, editorTheme: 'auto' };
   let editorPrefs = { fontSize: 13, wordWrap: false };
   let themeSwitchFrame = 0;
 
@@ -66,6 +79,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     document.body.classList.add('theme-switching');
     document.body.dataset.theme = theme.theme;
     document.body.style.setProperty('--accent', theme.accent);
+    document.body.style.setProperty('--accent-ink', accentInk(theme.accent));
     document.querySelector('meta[name="color-scheme"]').content = LIGHT_THEMES.has(theme.theme)
       ? 'light'
       : 'dark';
@@ -208,13 +222,14 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   function swatchRow() {
     const wrap = el('div', 'swatches');
     for (const accent of ACCENTS) {
-      const btn = el('button', `swatch${theme.accent === accent ? ' on' : ''}`);
+      const on = theme.accent.toLowerCase() === accent.value.toLowerCase();
+      const btn = el('button', `swatch${on ? ' on' : ''}`);
       btn.type = 'button';
-      btn.dataset.accent = accent;
-      btn.style.background = accent;
-      btn.setAttribute('aria-label', `Accent ${accent}`);
+      btn.dataset.accent = accent.value;
+      btn.style.background = accent.value;
+      btn.setAttribute('aria-label', `Accent ${accent.value}`);
       btn.addEventListener('click', () => {
-        theme.accent = accent;
+        theme.accent = accent.value;
         persist(KEYS.THEME, theme);
         applyTheme();
       });
@@ -233,7 +248,8 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
       btn.setAttribute('aria-pressed', String(on));
     }
     for (const btn of pop.querySelectorAll('.swatch')) {
-      btn.classList.toggle('on', btn.dataset.accent === theme.accent);
+      const on = btn.dataset.accent.toLowerCase() === theme.accent.toLowerCase();
+      btn.classList.toggle('on', on);
     }
     for (const btn of pop.querySelectorAll('.editor-theme-btn')) {
       const opt = EDITOR_THEME_OPTIONS.find((item) => item.id === btn.dataset.editorTheme);
