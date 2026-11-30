@@ -34,7 +34,6 @@ function accentInk(value) {
   return match ? match.ink : '#ffffff';
 }
 const FONT_SIZES = [12, 13, 14, 15];
-const LIGHT_THEMES = new Set(['paper']);
 const THEME_OPTIONS = [
   {
     id: 'dark',
@@ -43,7 +42,14 @@ const THEME_OPTIONS = [
     island: 'rgba(24,26,23,0.8)',
     accent: '#B5CEA5',
   },
-  { id: 'paper', label: 'Paper', frame: '#e2e5d9', island: '#fbfcf8', accent: '#B5CEA5' },
+  {
+    id: 'paper',
+    label: 'Paper',
+    frame: '#e2e5d9',
+    island: '#fbfcf8',
+    accent: '#B5CEA5',
+    light: true,
+  },
   { id: 'ember', label: 'Ember', frame: '#100e0c', island: 'rgba(36,28,24,0.8)', accent: '#E2A277' },
   { id: 'graphite', label: 'Graphite', frame: '#000000', island: '#101110', accent: '#B5CEA5' },
 ];
@@ -52,12 +58,6 @@ const EDITOR_THEME_OPTIONS = [
   { id: 'prettier', label: 'Prettier' },
 ];
 
-const AUTO_PREVIEW = {
-  dark: { k: '#d3a08a', s: '#9acd8f', n: '#6fc2c8', f: '#7fb6f0' },
-  paper: { k: '#8a4b00', s: '#2c7a3f', n: '#226b72', f: '#2a5fb0' },
-  ember: { k: '#e0a075', s: '#a9cf95', n: '#e2b872', f: '#8fb8f0' },
-  graphite: { k: '#d3a08a', s: '#9acd8f', n: '#6fc2c8', f: '#7fb6f0' },
-};
 const PRETTIER_PREVIEW = {
   dark: { k: '#ff7ab2', s: '#7ee787', n: '#ffa657', f: '#79c0ff' },
   light: { k: '#d73a49', s: '#22863a', n: '#e36209', f: '#005cc5' },
@@ -75,6 +75,20 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   let view = 'menu';
 
   anchor.innerHTML = settingsIcon;
+
+  const shellOf = (id) => THEME_OPTIONS.find((opt) => opt.id === id) ?? THEME_OPTIONS[0];
+  const isLight = () => Boolean(shellOf(theme.theme).light);
+
+  // The shell previews its own syntax colors, so read them off the applied
+  // theme instead of keeping a second copy of the values here.
+  function shellSyntax() {
+    const css = getComputedStyle(document.body);
+    const read = (name) => css.getPropertyValue(name).trim();
+    return { k: read('--k'), s: read('--s'), n: read('--n'), f: read('--f') };
+  }
+
+  const previewColors = (opt) =>
+    opt.id === 'prettier' ? PRETTIER_PREVIEW[isLight() ? 'light' : 'dark'] : shellSyntax();
 
   function load() {
     theme = readJson(KEYS.THEME, theme);
@@ -98,9 +112,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     document.body.dataset.theme = theme.theme;
     document.body.style.setProperty('--accent', theme.accent);
     document.body.style.setProperty('--accent-ink', accentInk(theme.accent));
-    document.querySelector('meta[name="color-scheme"]').content = LIGHT_THEMES.has(theme.theme)
-      ? 'light'
-      : 'dark';
+    document.querySelector('meta[name="color-scheme"]').content = isLight() ? 'light' : 'dark';
     getTerminal()?.setTheme(theme.theme);
     const editorTheme = theme.editorTheme === 'prettier' ? `prettier-${theme.theme}` : theme.theme;
     getEditor()?.setTheme(editorTheme);
@@ -170,12 +182,9 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
 
   function editorThemeGrid() {
     const wrap = el('div', 'editor-themes');
-    const shell = THEME_OPTIONS.find((opt) => opt.id === theme.theme) ?? THEME_OPTIONS[0];
+    const shell = shellOf(theme.theme);
     for (const opt of EDITOR_THEME_OPTIONS) {
-      const colors =
-        opt.id === 'prettier'
-          ? PRETTIER_PREVIEW[LIGHT_THEMES.has(theme.theme) ? 'light' : 'dark']
-          : AUTO_PREVIEW[theme.theme] ?? AUTO_PREVIEW.dark;
+      const colors = previewColors(opt);
       const btn = el('button', `editor-theme-btn${theme.editorTheme === opt.id ? ' on' : ''}`);
       btn.type = 'button';
       btn.dataset.editorTheme = opt.id;
@@ -279,10 +288,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
       const on = theme.editorTheme === opt.id;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
-      const colors =
-        opt.id === 'prettier'
-          ? PRETTIER_PREVIEW[LIGHT_THEMES.has(theme.theme) ? 'light' : 'dark']
-          : AUTO_PREVIEW[theme.theme] ?? AUTO_PREVIEW.dark;
+      const colors = previewColors(opt);
       btn.querySelector('.editor-preview').style.background = shell.island;
       btn.querySelector('.tok-k').style.color = colors.k;
       btn.querySelector('.tok-f').style.color = colors.f;

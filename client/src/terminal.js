@@ -60,7 +60,7 @@ const PALETTES = {
     yellow: '#E2B872',
     blue: '#8FB8F0',
     magenta: '#D29AD0',
-    cyan: '#C9A98A',
+    cyan: '#8FC7BC',
     white: '#D9CFC7',
     brightBlack: '#9C8F85',
     brightRed: '#F0806E',
@@ -68,32 +68,20 @@ const PALETTES = {
     brightYellow: '#E2B872',
     brightBlue: '#8FB8F0',
     brightMagenta: '#D29AD0',
-    brightCyan: '#C9A98A',
+    brightCyan: '#8FC7BC',
     brightWhite: '#F8EFE6',
   },
-  graphite: {
-    background: '#0B0C0B',
-    foreground: '#C6C8C4',
-    cursor: '#B5CEA5',
-    cursorAccent: '#0B0C0B',
-    selectionBackground: '#2D3529',
-    black: '#0B0C0B',
-    red: '#F07B7B',
-    green: '#9ACD8F',
-    yellow: '#E2B872',
-    blue: '#7FB6F0',
-    magenta: '#CF9AD0',
-    cyan: '#6FC2C8',
-    white: '#C6C8C4',
-    brightBlack: '#83867F',
-    brightRed: '#F07B7B',
-    brightGreen: '#9ACD8F',
-    brightYellow: '#E2B872',
-    brightBlue: '#7FB6F0',
-    brightMagenta: '#CF9AD0',
-    brightCyan: '#6FC2C8',
-    brightWhite: '#F2F3F0',
-  },
+};
+
+// Graphite keeps Default's ANSI hues on a near-black surface.
+PALETTES.graphite = {
+  ...PALETTES.dark,
+  background: '#0B0C0B',
+  foreground: '#C6C8C4',
+  cursorAccent: '#0B0C0B',
+  white: '#C6C8C4',
+  brightBlack: '#83867F',
+  brightWhite: '#F2F3F0',
 };
 
 function loadScript(src) {
