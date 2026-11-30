@@ -5,7 +5,15 @@
 import { $, el, elSpan } from './dom.js';
 import { invoke } from './ipc.js';
 import { KEYS, persist, readJson } from './storage.js';
-import { closeIcon, settingsIcon, githubIcon, externalIcon, chevronLeftIcon } from './icons.js';
+import {
+  closeIcon,
+  settingsIcon,
+  githubIcon,
+  externalIcon,
+  chevronLeftIcon,
+  chevronRightIcon,
+  paletteIcon,
+} from './icons.js';
 import { createPopover, placeBeside } from './popover.js';
 
 const REPO_URL = 'https://github.com/Andiewitz/MCode';
@@ -61,7 +69,9 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   let theme = { theme: 'dark', accent: DEFAULT_ACCENT.value, editorTheme: 'auto' };
   let editorPrefs = { fontSize: 13, wordWrap: false };
   let themeSwitchFrame = 0;
-  let view = 'appearance';
+  // 'menu' is the root list; 'appearance' and 'settings' are sub-views you
+  // enter from it and return from with the back row.
+  let view = 'menu';
 
   anchor.innerHTML = settingsIcon;
 
@@ -314,20 +324,26 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     }
   }
 
+  function go(next) {
+    view = next;
+    render();
+    // Sub-views are taller or shorter than the list; re-anchor so the panel
+    // never hangs off the bottom of the window.
+    placeBeside(anchor.getBoundingClientRect(), pop);
+  }
+
   function backRow() {
     const btn = el('button', 'qs-item qs-back');
     btn.type = 'button';
-    btn.append(iconSpan('qs-icon', chevronLeftIcon), el('span', 'qs-label', 'Appearance'));
-    btn.addEventListener('click', () => {
-      view = 'appearance';
-      render();
-    });
+    btn.append(iconSpan('qs-icon', chevronLeftIcon), el('span', 'qs-label', 'Quick settings'));
+    btn.addEventListener('click', () => go('menu'));
     return btn;
   }
 
   function render() {
     const head = el('div', 'settings-head');
-    const title = elSpan('settings-title', view === 'settings' ? 'Settings' : 'Quick settings');
+    const titles = { menu: 'Quick settings', appearance: 'Appearance', settings: 'Settings' };
+    const title = elSpan('settings-title', titles[view] ?? 'Quick settings');
     const close = el('button', 'settings-close');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close quick settings');
@@ -336,17 +352,11 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     head.append(title, close);
 
     const body = el('div', 'settings-body');
-    if (view === 'settings') {
+    const foot = el('div', 'settings-foot');
+
+    if (view === 'appearance') {
       body.append(
         backRow(),
-        settingsSection(
-          'Editor',
-          settingsRow('Font size', fontSizeSeg()),
-          settingsRow('Word wrap', wordWrapSwitch())
-        )
-      );
-    } else {
-      body.append(
         settingsSection(
           'Appearance',
           elSpan('lbl', 'Theme'),
@@ -357,22 +367,32 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
           editorThemeGrid()
         )
       );
+    } else if (view === 'settings') {
+      body.append(
+        backRow(),
+        settingsSection(
+          'Editor',
+          settingsRow('Font size', fontSizeSeg()),
+          settingsRow('Word wrap', wordWrapSwitch())
+        )
+      );
+    } else {
+      body.classList.add('settings-body--menu');
+      body.append(
+        navRow({
+          icon: paletteIcon,
+          label: 'Appearance',
+          trail: chevronRightIcon,
+          onClick: () => go('appearance'),
+        }),
+        navRow({ icon: githubIcon, label: 'GitHub', trail: externalIcon, onClick: openRepo })
+      );
+      foot.append(
+        navRow({ icon: settingsIcon, label: 'Settings', onClick: () => go('settings') })
+      );
     }
 
-    const foot = el('div', 'settings-foot');
-    foot.append(
-      navRow({ icon: githubIcon, label: 'GitHub', trail: externalIcon, onClick: openRepo }),
-      navRow({
-        icon: settingsIcon,
-        label: 'Settings',
-        active: view === 'settings',
-        onClick: () => {
-          view = 'settings';
-          render();
-        },
-      })
-    );
-
+    if (!foot.childElementCount) foot.classList.add('hidden');
     pop.replaceChildren(head, body, foot);
   }
 
@@ -388,14 +408,25 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     popover.hide();
   }
 
+  // Always open on the root list, never inside whichever view was last used.
+  function openMenu() {
+    view = 'menu';
+    popover.show();
+  }
+
+  function toggleMenu() {
+    if (popover.isOpen()) popover.hide();
+    else openMenu();
+  }
+
   return {
     load,
     applyTheme,
     applyEditorPrefs,
     sync,
-    show: popover.show,
+    show: openMenu,
     hide,
-    toggle: popover.toggle,
+    toggle: toggleMenu,
     isOpen: popover.isOpen,
     get theme() {
       return theme;

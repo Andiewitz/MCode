@@ -80,6 +80,12 @@ export const chevronRightIcon = svg('<path d="M9 6l6 6-6 6"/>', 12, 2.2);
 
 export const chevronLeftIcon = svg('<path d="M15 6l-6 6 6 6"/>', 14, 2);
 
+export const paletteIcon = svg(
+  '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 2-.8 2-1.9 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.1 0-1 .8-1.8 1.8-1.8h1.7a4 4 0 0 0 4-4c0-3.9-3.8-7-8.5-7z"/><circle cx="8.5" cy="10.5" r="1" fill="currentColor"/><circle cx="12" cy="7.8" r="1" fill="currentColor"/><circle cx="15.5" cy="10.5" r="1" fill="currentColor"/>',
+  16,
+  1.7
+);
+
 export const externalIcon = svg(
   '<path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   14,

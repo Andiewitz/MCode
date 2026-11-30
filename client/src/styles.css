@@ -59,7 +59,9 @@
   --p: #cf9ad0;
   --island-blur: blur(28px) saturate(150%);
   --island-border: rgba(255, 255, 255, 0.09);
-  --editor-bg: rgba(21, 23, 20, 0.86);
+  /* The editor island carries the shell's own gradient: the surface stays
+     translucent so the page glow reads straight through it. */
+  --editor-bg: transparent;
   --island-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 180px);
   --island-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
@@ -1602,6 +1604,10 @@ body.row-resizing {
   min-height: 0;
   overflow-y: auto;
   padding: 8px 8px 12px;
+}
+.settings-body--menu {
+  padding: 8px;
+  gap: 2px;
 }
 .settings-body .lbl {
   padding: 10px 10px 4px;
