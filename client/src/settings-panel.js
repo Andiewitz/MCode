@@ -45,6 +45,7 @@ const THEME_OPTIONS = [
   },
   { id: 'paper', label: 'Paper', frame: '#e2e5d9', island: '#fbfcf8', accent: '#B5CEA5' },
   { id: 'ember', label: 'Ember', frame: '#100e0c', island: 'rgba(36,28,24,0.8)', accent: '#E2A277' },
+  { id: 'graphite', label: 'Graphite', frame: '#000000', island: '#101110', accent: '#B5CEA5' },
 ];
 const EDITOR_THEME_OPTIONS = [
   { id: 'auto', label: 'Match shell' },
@@ -55,6 +56,7 @@ const AUTO_PREVIEW = {
   dark: { k: '#d3a08a', s: '#9acd8f', n: '#6fc2c8', f: '#7fb6f0' },
   paper: { k: '#8a4b00', s: '#2c7a3f', n: '#226b72', f: '#2a5fb0' },
   ember: { k: '#e0a075', s: '#a9cf95', n: '#e2b872', f: '#8fb8f0' },
+  graphite: { k: '#d3a08a', s: '#9acd8f', n: '#6fc2c8', f: '#7fb6f0' },
 };
 const PRETTIER_PREVIEW = {
   dark: { k: '#ff7ab2', s: '#7ee787', n: '#ffa657', f: '#79c0ff' },

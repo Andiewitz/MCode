@@ -154,6 +154,36 @@
     linear-gradient(180deg, #16120f 0%, #0c0a09 100%);
 }
 
+/* Graphite: OLED black, matte islands, no glow and no blur. */
+[data-theme='graphite'] {
+  --frame: #000000;
+  --island: #101110;
+  --island-2: #171817;
+  --text: #c6c8c4;
+  --text-strong: #f2f3f0;
+  --text-dim: #83867f;
+  --hover: rgba(255, 255, 255, 0.06);
+  --sel: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-hi: rgba(255, 255, 255, 0.03);
+  --blue: #8ab4f8;
+  --green: #9acd8f;
+  --amber: #e2b872;
+  --red: #f07b7b;
+  --k: #d3a08a;
+  --s: #9acd8f;
+  --n: #6fc2c8;
+  --f: #7fb6f0;
+  --c: #7f867f;
+  --p: #cf9ad0;
+  --island-blur: none;
+  --island-border: rgba(255, 255, 255, 0.07);
+  --island-shadow: none;
+  --island-sheen: none;
+  --editor-bg: #0b0c0b;
+  --app-glow: none;
+}
+
 [data-theme] {
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
   --accent-soft-14: color-mix(in srgb, var(--accent) 14%, transparent);

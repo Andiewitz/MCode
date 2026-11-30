@@ -267,6 +267,32 @@ THEMES['prettier-ember'] = {
   rules: PRETTIER_DARK_RULES,
 };
 
+THEMES.graphite = {
+  base: 'vs-dark',
+  colors: {
+    ...THEMES.dark.colors,
+    'editor.background': '#0B0C0B',
+    'editor.foreground': '#C6C8C4',
+    'editorLineNumber.foreground': '#83867F',
+    'editorLineNumber.activeForeground': '#C6C8C4',
+    'editorWidget.background': '#141514',
+    'editorSuggestWidget.background': '#141514',
+    'editorHoverWidget.background': '#141514',
+    'input.background': '#141514',
+  },
+  rules: THEMES.dark.rules,
+};
+
+THEMES['prettier-graphite'] = {
+  base: 'vs-dark',
+  colors: {
+    ...THEMES.graphite.colors,
+    'editorBracketMatch.border': '#FF7AB2',
+    'editorCursor.foreground': '#FF7AB2',
+  },
+  rules: PRETTIER_DARK_RULES,
+};
+
 function defineMcodeTheme(monaco) {
   for (const [name, theme] of Object.entries(THEMES)) {
     monaco.editor.defineTheme(`mcode-${name}`, {
