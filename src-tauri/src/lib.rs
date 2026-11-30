@@ -12,7 +12,7 @@ use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::thread;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 struct TermSession {
     writer: Box<dyn Write + Send>,
@@ -55,6 +55,9 @@ pub fn run() {
             terminal_write,
             terminal_resize,
             terminal_kill,
+            window_minimize,
+            window_toggle_maximize,
+            window_close,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the MCode application");
@@ -96,6 +99,27 @@ fn fs_create_dir(path: String) -> Result<(), String> {
 #[tauri::command]
 fn fs_rename(from: String, to: String) -> Result<(), String> {
     file_explorer::rename_path(&from, &to).map_err(|err| err.to_string())
+}
+
+/// Window controls for the custom title bar.
+#[tauri::command]
+fn window_minimize(window: WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn window_toggle_maximize(window: WebviewWindow) -> Result<(), String> {
+    let result = if window.is_maximized().unwrap_or(false) {
+        window.unmaximize()
+    } else {
+        window.maximize()
+    };
+    result.map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn window_close(window: WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|err| err.to_string())
 }
 
 #[tauri::command]

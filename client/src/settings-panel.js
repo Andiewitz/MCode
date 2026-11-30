@@ -68,6 +68,9 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   function load() {
     theme = readJson(KEYS.THEME, theme);
     if (!THEME_OPTIONS.some((opt) => opt.id === theme.theme)) theme.theme = 'dark';
+    // The pre-glass shell defaulted to an indigo accent; move it to the sage
+    // signature so a saved profile does not keep the old blue chrome.
+    if (String(theme.accent).toLowerCase() === '#2f6beb') theme.accent = DEFAULT_ACCENT.value;
     if (!EDITOR_THEME_OPTIONS.some((opt) => opt.id === theme.editorTheme)) theme.editorTheme = 'auto';
 
     editorPrefs = readJson(KEYS.EDITOR, editorPrefs);

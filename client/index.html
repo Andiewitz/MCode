@@ -16,7 +16,7 @@
   <body data-theme="dark">
     <div id="app">
       <!-- window header -->
-      <header id="win-header" data-tauri-drag-region>
+      <header id="win-header">
         <button id="menu-btn" class="ib ib-lg" type="button" aria-label="Main menu" aria-haspopup="menu" aria-expanded="false"></button>
         <button id="project-chip" class="wg" type="button" aria-label="Projects" aria-haspopup="menu" aria-expanded="false" title="Switch project">
           <span class="wg-icon" id="project-icon"></span>
@@ -31,15 +31,16 @@
           <span class="wg-icon" id="remote-icon"></span>
           <span id="remote-label">no remote found</span>
         </span>
-        <div class="header-spacer"></div>
-        <button id="run-chip" class="wg" type="button" aria-label="Run dev" title="Run the dev preset in the terminal">
-          <span class="wg-icon accent" id="run-icon"></span>
-          <span>dev</span>
-          <span class="wg-icon" id="run-caret"></span>
-        </button>
-        <button id="header-search-btn" class="ib ib-lg" type="button" aria-label="Search everywhere" title="Search (Ctrl+Shift+F)"></button>
-        <button id="terminal-dock-btn" class="ib ib-lg" type="button" aria-label="Toggle terminal sidebar" aria-pressed="false" title="Toggle terminal sidebar"></button>
-        <div class="header-spacer"></div>
+        <div class="header-spacer" data-tauri-drag-region></div>
+        <div class="header-actions">
+          <button id="run-chip" class="wg" type="button" aria-label="Run dev" title="Run the dev preset in the terminal">
+            <span class="wg-icon accent" id="run-icon"></span>
+            <span>dev</span>
+            <span class="wg-icon" id="run-caret"></span>
+          </button>
+          <button id="header-search-btn" class="ib ib-lg" type="button" aria-label="Search everywhere" title="Search (Ctrl+Shift+F)"></button>
+          <button id="terminal-dock-btn" class="ib ib-lg" type="button" aria-label="Toggle terminal sidebar" aria-pressed="false" title="Toggle terminal sidebar"></button>
+        </div>
         <div class="win-controls">
           <button id="win-min" class="win-btn" type="button" aria-label="Minimize">—</button>
           <button id="win-max" class="win-btn" type="button" aria-label="Maximize">□</button>

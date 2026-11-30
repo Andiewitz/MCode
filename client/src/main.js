@@ -384,13 +384,18 @@ shell.bind();
 searchPanel.bind();
 gitPanel.bind();
 
-const appWindow = window.__TAURI__?.window?.getCurrentWindow?.();
-$('win-min')?.addEventListener('click', () => appWindow?.minimize());
-$('win-max')?.addEventListener('click', () => appWindow?.toggleMaximize());
-$('win-close')?.addEventListener('click', () => appWindow?.close());
-document.querySelectorAll('#win-header button, #win-header .wg, #win-header .remote-chip').forEach((el) => {
-  el.setAttribute('data-tauri-drag-region', 'false');
-});
+// Window controls go through the Rust side: no ACL or global-API dependency,
+// and a failure surfaces in the status bar instead of a dead button.
+function windowCommand(command) {
+  if (!ipcAvailable()) {
+    setStatus('Window controls need the desktop app');
+    return;
+  }
+  invoke(command).catch((err) => setStatus(`Window action failed: ${err}`));
+}
+$('win-min')?.addEventListener('click', () => windowCommand('window_minimize'));
+$('win-max')?.addEventListener('click', () => windowCommand('window_toggle_maximize'));
+$('win-close')?.addEventListener('click', () => windowCommand('window_close'));
 
 init().catch((err) => {
   document.body.innerHTML = `<pre style="color:#fff;padding:16px">Init failed: ${err?.stack || err}</pre>`;

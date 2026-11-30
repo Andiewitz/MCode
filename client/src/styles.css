@@ -553,7 +553,14 @@ body.theme-switching *::after {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: 8px;
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .win-btn {
   width: 30px;
@@ -1107,9 +1114,14 @@ body.row-resizing {
   background: var(--hover);
 }
 .tab.active {
-  background: var(--sel);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 16%, transparent),
+    color-mix(in srgb, var(--accent) 5%, transparent)
+  );
   color: var(--text-strong);
   font-weight: 500;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 .tab .icon {
   flex: 0 0 auto;
@@ -1149,7 +1161,7 @@ body.row-resizing {
   height: 10px;
 }
 .tab.active .icon {
-  color: var(--text-strong);
+  color: var(--accent);
 }
 
 #editor,
@@ -1163,6 +1175,13 @@ body.row-resizing {
 #editor .monaco-editor-background,
 #editor .monaco-editor .margin {
   background: var(--editor-bg, var(--island));
+}
+/* Monaco paints its own #007fd4 focus ring around the editor; the island
+   border is the only edge this shell should show. */
+#editor .monaco-editor,
+#editor .monaco-editor:focus,
+#editor .monaco-editor:focus-within {
+  outline: none !important;
 }
 /* git gutter bars (design: green = added, blue = modified) */
 .gw {
@@ -1521,7 +1540,13 @@ body.row-resizing {
   max-height: calc(100vh - 16px);
   padding: 0;
   border-radius: 14px;
-  background: var(--island-2);
+  background-color: var(--island-2);
+  background-image: radial-gradient(
+      140% 90% at 100% -10%,
+      color-mix(in srgb, var(--accent) 15%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(120% 80% at 0% 100%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 58%);
   -webkit-backdrop-filter: var(--island-blur);
   backdrop-filter: var(--island-blur);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--line);
@@ -1610,8 +1635,13 @@ body.row-resizing {
   color: var(--text-strong);
 }
 .qs-item.on {
-  background: var(--accent-soft);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 20%, transparent),
+    color-mix(in srgb, var(--accent) 4%, transparent)
+  );
   color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 .qs-item .qs-icon {
   display: inline-flex;
