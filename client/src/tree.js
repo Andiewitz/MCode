@@ -6,7 +6,6 @@
 import { invoke, ipcAvailable } from './ipc.js';
 import { chevronDownIcon, folderIcon, fileIcon } from './icons.js';
 import { joinPath } from './path.js';
-import { joinPath } from './path.js';
 
 function el(tag, className, textContent) {
   const node = document.createElement(tag);
