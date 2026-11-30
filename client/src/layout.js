@@ -7,13 +7,13 @@
 const STORE_KEY = 'mcode.layout';
 const SIDE_MIN = 200;
 const SIDE_MAX_FRACTION = 0.6;
-const SIDE_DEFAULT = 264;
+const SIDE_DEFAULT = 288;
 const BOTTOM_MIN = 120;
 const BOTTOM_MAX_FRACTION = 0.85;
 const BOTTOM_DEFAULT = 236;
 const RIGHT_MIN = 260;
 const RIGHT_MAX_FRACTION = 0.7;
-const RIGHT_DEFAULT = 440;
+const RIGHT_DEFAULT = 460;
 
 function readState() {
   try {
@@ -46,7 +46,7 @@ export function initLayout({ app, sideGrip, bottomGrip, rightGrip }) {
     // When the right sidebar is open, both islands must leave the editor a
     // usable minimum instead of overflowing the window.
     const rightSpace = app.dataset.right === 'expanded' ? Math.max(RIGHT_MIN, rightW) : 0;
-    const maxBySpace = window.innerWidth - 44 - rightSpace - 220 - 12;
+    const maxBySpace = window.innerWidth - 46 - rightSpace - 220 - 12;
     const max = Math.min(Math.floor(window.innerWidth * SIDE_MAX_FRACTION), maxBySpace);
     return Math.min(Math.max(Math.round(w), SIDE_MIN), Math.max(SIDE_MIN, max));
   };
@@ -56,7 +56,7 @@ export function initLayout({ app, sideGrip, bottomGrip, rightGrip }) {
   };
   const clampRight = (w) => {
     const sideSpace = app.dataset.side === 'expanded' ? sideW : 0;
-    const maxBySpace = window.innerWidth - 44 - sideSpace - 220 - 12;
+    const maxBySpace = window.innerWidth - 46 - sideSpace - 220 - 12;
     const max = Math.min(Math.floor(window.innerWidth * RIGHT_MAX_FRACTION), maxBySpace);
     return Math.min(Math.max(Math.round(w), RIGHT_MIN), Math.max(RIGHT_MIN, max));
   };
