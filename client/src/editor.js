@@ -213,6 +213,60 @@ THEMES['prettier-paper'] = {
   rules: PRETTIER_LIGHT_RULES,
 };
 
+THEMES.ember = {
+  base: 'vs-dark',
+  colors: {
+    'editor.background': '#171210',
+    'editor.foreground': '#D9CFC7',
+    'editorLineNumber.foreground': '#9C8F85',
+    'editorLineNumber.activeForeground': '#D9CFC7',
+    'editor.lineHighlightBackground': '#ffffff0a',
+    'editor.selectionBackground': '#3A2A22',
+    'editor.inactiveSelectionBackground': '#2A201B',
+    'editorCursor.foreground': '#E2A277',
+    'editorIndentGuide.background1': '#ffffff0d',
+    'editorBracketMatch.background': '#3A2A22',
+    'editorBracketMatch.border': '#E2A277',
+    'editorWidget.background': '#241B17',
+    'editorWidget.border': '#ffffff14',
+    'editorSuggestWidget.background': '#241B17',
+    'editorHoverWidget.background': '#241B17',
+    'input.background': '#241B17',
+    'scrollbarSlider.background': '#ffffff14',
+    'scrollbarSlider.hoverBackground': '#ffffff1f',
+    'scrollbarSlider.activeBackground': '#ffffff29',
+    'editorOverviewRuler.border': '#00000000',
+  },
+  rules: [
+    { token: '', foreground: 'D9CFC7' },
+    { token: 'keyword', foreground: 'E0A075' },
+    { token: 'string', foreground: 'A9CF95' },
+    { token: 'string.escape', foreground: 'E2B872' },
+    { token: 'number', foreground: 'E2B872' },
+    { token: 'comment', foreground: '8B8078', fontStyle: 'italic' },
+    { token: 'type', foreground: '8FB8F0' },
+    { token: 'type.identifier', foreground: '8FB8F0' },
+    { token: 'function', foreground: '8FB8F0' },
+    { token: 'identifier', foreground: 'D9CFC7' },
+    { token: 'delimiter', foreground: 'D9CFC7' },
+    { token: 'operator', foreground: 'D9CFC7' },
+    { token: 'tag', foreground: 'E2B872' },
+    { token: 'attribute.name', foreground: 'D29AD0' },
+    { token: 'attribute.value', foreground: 'A9CF95' },
+    { token: 'regexp', foreground: 'E2B872' },
+  ],
+};
+
+THEMES['prettier-ember'] = {
+  base: 'vs-dark',
+  colors: {
+    ...THEMES.ember.colors,
+    'editorBracketMatch.border': '#FF7AB2',
+    'editorCursor.foreground': '#FF7AB2',
+  },
+  rules: PRETTIER_DARK_RULES,
+};
+
 function defineMcodeTheme(monaco) {
   for (const [name, theme] of Object.entries(THEMES)) {
     monaco.editor.defineTheme(`mcode-${name}`, {

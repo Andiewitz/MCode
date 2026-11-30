@@ -72,7 +72,9 @@
     radial-gradient(900px 620px at 55% 0%, rgba(181, 206, 165, 0.06), transparent 70%),
     linear-gradient(180deg, #101210 0%, #08090a 60%, #0a0b0a 100%);
 }
-[data-theme='dark'] body::before {
+[data-theme='dark'] body::before,
+[data-theme='ember'] body::before,
+[data-theme='graphite'] body::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -114,6 +116,42 @@
     radial-gradient(1100px 760px at 6% -12%, rgba(160, 190, 140, 0.42), transparent 62%),
     radial-gradient(900px 640px at 102% 104%, rgba(111, 180, 190, 0.24), transparent 58%),
     linear-gradient(180deg, #e9ece1 0%, #dee2d4 100%);
+}
+
+/* Ember: warm charcoal with a copper signature. */
+[data-theme='ember'] {
+  --frame: #100e0c;
+  --island: rgba(36, 28, 24, 0.55);
+  --island-2: rgba(33, 26, 22, 0.94);
+  --text: #d9cfc7;
+  --text-strong: #f8efe6;
+  --text-dim: #9c8f85;
+  --hover: rgba(255, 232, 210, 0.06);
+  --sel: rgba(255, 232, 210, 0.1);
+  --line: rgba(255, 232, 210, 0.09);
+  --line-hi: rgba(255, 232, 210, 0.04);
+  --blue: #8fb8f0;
+  --green: #a9cf95;
+  --amber: #e8b073;
+  --red: #f0806e;
+  --k: #e0a075;
+  --s: #a9cf95;
+  --n: #e2b872;
+  --f: #8fb8f0;
+  --c: #8b8078;
+  --p: #d29ad0;
+  --island-blur: blur(28px) saturate(140%);
+  --island-border: rgba(255, 232, 210, 0.09);
+  --island-shadow:
+    inset 0 1px 0 rgba(255, 232, 210, 0.05),
+    0 14px 34px rgba(0, 0, 0, 0.4);
+  --island-sheen: linear-gradient(180deg, rgba(255, 224, 196, 0.055), rgba(255, 224, 196, 0) 180px);
+  --editor-bg: transparent;
+  --app-glow:
+    radial-gradient(1200px 780px at 4% -14%, rgba(226, 150, 90, 0.17), transparent 62%),
+    radial-gradient(1000px 700px at 104% 104%, rgba(200, 92, 92, 0.12), transparent 58%),
+    radial-gradient(900px 620px at 55% 0%, rgba(226, 150, 90, 0.05), transparent 70%),
+    linear-gradient(180deg, #16120f 0%, #0c0a09 100%);
 }
 
 [data-theme] {

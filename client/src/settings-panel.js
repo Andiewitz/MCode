@@ -21,6 +21,7 @@ const REPO_URL = 'https://github.com/Andiewitz/MCode';
 // Each accent carries the ink that stays readable on top of it.
 const ACCENTS = [
   { value: '#B5CEA5', ink: '#10140f' },
+  { value: '#E2A277', ink: '#1a1209' },
   { value: '#2F6BEB', ink: '#ffffff' },
   { value: '#7C5CFF', ink: '#ffffff' },
   { value: '#E5731F', ink: '#ffffff' },
@@ -35,8 +36,15 @@ function accentInk(value) {
 const FONT_SIZES = [12, 13, 14, 15];
 const LIGHT_THEMES = new Set(['paper']);
 const THEME_OPTIONS = [
-  { id: 'dark', label: 'Default', frame: '#0a0b0a', island: 'rgba(24,26,23,0.8)' },
-  { id: 'paper', label: 'Paper', frame: '#eceee6', island: '#fbfcf8' },
+  {
+    id: 'dark',
+    label: 'Default',
+    frame: '#0a0b0a',
+    island: 'rgba(24,26,23,0.8)',
+    accent: '#B5CEA5',
+  },
+  { id: 'paper', label: 'Paper', frame: '#e2e5d9', island: '#fbfcf8', accent: '#B5CEA5' },
+  { id: 'ember', label: 'Ember', frame: '#100e0c', island: 'rgba(36,28,24,0.8)', accent: '#E2A277' },
 ];
 const EDITOR_THEME_OPTIONS = [
   { id: 'auto', label: 'Match shell' },
@@ -46,6 +54,7 @@ const EDITOR_THEME_OPTIONS = [
 const AUTO_PREVIEW = {
   dark: { k: '#d3a08a', s: '#9acd8f', n: '#6fc2c8', f: '#7fb6f0' },
   paper: { k: '#8a4b00', s: '#2c7a3f', n: '#226b72', f: '#2a5fb0' },
+  ember: { k: '#e0a075', s: '#a9cf95', n: '#e2b872', f: '#8fb8f0' },
 };
 const PRETTIER_PREVIEW = {
   dark: { k: '#ff7ab2', s: '#7ee787', n: '#ffa657', f: '#79c0ff' },
@@ -216,6 +225,12 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
       const label = el('span', 'theme-name', opt.label);
       btn.append(dot, label);
       btn.addEventListener('click', () => {
+        // Each theme has a signature accent; follow it while the user has
+        // not picked one of their own over the previous theme's default.
+        const prev = THEME_OPTIONS.find((item) => item.id === theme.theme);
+        const onSignature =
+          !prev?.accent || String(theme.accent).toLowerCase() === prev.accent.toLowerCase();
+        if (onSignature && opt.accent) theme.accent = opt.accent;
         theme.theme = opt.id;
         persist(KEYS.THEME, theme);
         applyTheme();
