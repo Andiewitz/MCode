@@ -166,6 +166,38 @@
   -webkit-backdrop-filter: blur(24px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
+[data-theme='matte'] {
+  --frame: #000000;
+  --island: #1c1d1c;
+  --island-2: #292b2a;
+  --text: #dedfdd;
+  --text-strong: #ffffff;
+  --text-dim: #a0a39f;
+  --hover: rgba(255, 255, 255, 0.06);
+  --sel: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-hi: rgba(255, 255, 255, 0.04);
+  --blue: #7cff3f;
+  --green: #7cff3f;
+  --amber: #fcd34d;
+  --red: #fca5a5;
+  --k: #fdba74;
+  --s: #86efac;
+  --n: #67e8f9;
+  --f: #93c5fd;
+  --c: #94a3b8;
+  --p: #d8b4fe;
+}
+[data-theme='matte'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  mix-blend-mode: overlay;
+}
 [data-theme] {
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
   --accent-soft-14: color-mix(in srgb, var(--accent) 14%, transparent);
