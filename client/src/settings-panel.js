@@ -425,14 +425,14 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
 
   /* --- pages ------------------------------------------------------------- */
 
-  function pageContent() {
+  function pageCards(id) {
     const cards = [];
-    if (page === 'appearance') {
+    if (id === 'appearance') {
       cards.push(card({}, themeFeature()));
       cards.push(presetSection());
       cards.push(card({ icon: paletteIcon, title: 'Accent' }, swatchRow()));
       cards.push(card({ icon: fileIcon, title: 'Syntax theme' }, syntaxGrid()));
-    } else if (page === 'editor') {
+    } else if (id === 'editor') {
       cards.push(
         card(
           { icon: fileIcon, title: 'Editor' },
@@ -452,15 +452,24 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
         )
       );
     }
+    return cards;
+  }
 
-    if (!query) return cards;
-    return cards.filter((entry) => entry.textContent.toLowerCase().includes(query));
+  // A page counts as a hit when its name or any of its settings matches.
+  function pageMatches(id) {
+    if (!query) return true;
+    const entry = PAGES.find((item) => item.id === id);
+    if (entry.label.toLowerCase().includes(query)) return true;
+    return pageCards(id).some((node) => node.textContent.toLowerCase().includes(query));
   }
 
   function renderPage() {
     const current = PAGES.find((entry) => entry.id === page) ?? PAGES[0];
     titleEl.textContent = current.label;
-    const content = pageContent();
+    let content = pageCards(page);
+    if (query && !current.label.toLowerCase().includes(query)) {
+      content = content.filter((node) => node.textContent.toLowerCase().includes(query));
+    }
     if (!content.length) {
       const empty = el('div', 'sheet-empty', 'No settings match that search.');
       pageEl.replaceChildren(empty);
@@ -470,7 +479,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   }
 
   function renderNav() {
-    const items = PAGES.filter((entry) => !query || entry.label.toLowerCase().includes(query));
+    const items = PAGES.filter((entry) => pageMatches(entry.id));
     const rows = items.map((entry) => {
       const on = entry.id === page;
       const btn = el('button', `sheet-nav-item${on ? ' on' : ''}`);
@@ -483,6 +492,9 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
         renderNav();
         renderPage();
         sync();
+        // Re-rendering replaces the row that was clicked; keep focus in the
+        // sheet on the row that now represents it.
+        nav.querySelector('.sheet-nav-item.on')?.focus({ preventScroll: true });
       });
       return btn;
     });
@@ -546,7 +558,30 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   /* --- sheet ------------------------------------------------------------- */
 
   function onSheetKey(event) {
-    if (event.key === 'Escape') closeSheet();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSheet();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    // Focus stays inside the dialog: Tab wraps around the visible controls and
+    // never reaches the editor behind the sheet.
+    const focusable = [
+      ...sheet.querySelectorAll('button, input, [href], [tabindex]:not([tabindex="-1"])'),
+    ].filter((node) => !node.disabled && node.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!sheet.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   function openSheet(next) {
@@ -562,7 +597,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     document.body.classList.add('sheet-open');
     anchor.setAttribute('aria-expanded', 'true');
     document.addEventListener('keydown', onSheetKey);
-    $('settings-sheet-close').focus({ preventScroll: true });
+    search.focus({ preventScroll: true });
   }
 
   function closeSheet() {
@@ -577,6 +612,12 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
 
   search.addEventListener('input', () => {
     query = search.value.trim().toLowerCase();
+    // Land on a page that has the hit instead of leaving the previous one on
+    // screen with the results hidden behind it.
+    if (query && !pageMatches(page)) {
+      const hit = PAGES.find((entry) => pageMatches(entry.id));
+      if (hit) page = hit.id;
+    }
     renderNav();
     renderPage();
     sync();

@@ -1680,6 +1680,7 @@ body.row-resizing {
 .sheet-nav-item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   height: 34px;
   padding: 0 10px;
@@ -1999,6 +2000,7 @@ body.row-resizing {
 .syntax-option {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   padding: 8px;
   border-radius: 9px;
