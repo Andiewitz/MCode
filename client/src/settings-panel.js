@@ -1,6 +1,7 @@
-// Settings panel: shell theme, accent, editor theme, and editor preferences.
-// It owns the persisted theme/editor state and applies it to the body, the
-// terminal, and the editor through getters supplied by the composition root.
+// Settings: the quick-settings popover (root menu) and the full settings sheet
+// behind it. It owns the persisted theme/editor state and applies it to the
+// body, the terminal, and the editor through getters supplied by the
+// composition root.
 
 import { $, el, elSpan } from './dom.js';
 import { invoke } from './ipc.js';
@@ -10,9 +11,11 @@ import {
   settingsIcon,
   githubIcon,
   externalIcon,
-  chevronLeftIcon,
   chevronRightIcon,
   paletteIcon,
+  fileIcon,
+  infoIcon,
+  searchIcon,
 } from './icons.js';
 import { createPopover, placeBeside } from './popover.js';
 
@@ -33,13 +36,18 @@ function accentInk(value) {
   const match = ACCENTS.find((a) => a.value.toLowerCase() === String(value).toLowerCase());
   return match ? match.ink : '#ffffff';
 }
+
 const FONT_SIZES = [12, 13, 14, 15];
+
+// Preview colors are the only theme data the settings UI keeps of its own:
+// the shell cannot report the palette of a theme it is not currently wearing.
 const THEME_OPTIONS = [
   {
     id: 'dark',
     label: 'Default',
     frame: '#0a0b0a',
     island: 'rgba(24,26,23,0.8)',
+    text: '#c9cec8',
     accent: '#B5CEA5',
   },
   {
@@ -47,15 +55,40 @@ const THEME_OPTIONS = [
     label: 'Paper',
     frame: '#e2e5d9',
     island: '#fbfcf8',
+    text: '#34382f',
     accent: '#B5CEA5',
     light: true,
   },
-  { id: 'ember', label: 'Ember', frame: '#100e0c', island: 'rgba(36,28,24,0.8)', accent: '#E2A277' },
-  { id: 'graphite', label: 'Graphite', frame: '#000000', island: '#101110', accent: '#B5CEA5' },
+  {
+    id: 'ember',
+    label: 'Ember',
+    frame: '#100e0c',
+    island: 'rgba(36,28,24,0.8)',
+    text: '#d9cfc7',
+    accent: '#E2A277',
+  },
+  {
+    id: 'graphite',
+    label: 'Graphite',
+    frame: '#000000',
+    island: '#101110',
+    text: '#c6c8c4',
+    accent: '#B5CEA5',
+  },
 ];
 const EDITOR_THEME_OPTIONS = [
   { id: 'auto', label: 'Match shell' },
   { id: 'prettier', label: 'Prettier' },
+];
+const PAGES = [
+  { id: 'appearance', label: 'Appearance', icon: paletteIcon },
+  { id: 'editor', label: 'Editor', icon: fileIcon },
+  { id: 'about', label: 'About', icon: infoIcon },
+];
+const PRESET_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'light', label: 'Light' },
 ];
 
 const PRETTIER_PREVIEW = {
@@ -66,15 +99,23 @@ const PRETTIER_PREVIEW = {
 export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   const pop = $('settings-pop');
   const anchor = $('tool-settings');
+  const sheet = $('settings-sheet');
+  const nav = $('settings-nav');
+  const pageEl = $('settings-page');
+  const titleEl = $('settings-page-title');
+  const search = $('settings-search');
 
   let theme = { theme: 'dark', accent: DEFAULT_ACCENT.value, editorTheme: 'auto' };
   let editorPrefs = { fontSize: 13, wordWrap: false };
   let themeSwitchFrame = 0;
-  // 'menu' is the root list; 'appearance' and 'settings' are sub-views you
-  // enter from it and return from with the back row.
-  let view = 'menu';
+  let page = 'appearance';
+  let filter = 'all';
+  let query = '';
+  let sheetOpen = false;
 
   anchor.innerHTML = settingsIcon;
+  $('settings-sheet-close').innerHTML = closeIcon;
+  $('settings-search-icon').innerHTML = searchIcon;
 
   const shellOf = (id) => THEME_OPTIONS.find((opt) => opt.id === id) ?? THEME_OPTIONS[0];
   const isLight = () => Boolean(shellOf(theme.theme).light);
@@ -89,6 +130,8 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
 
   const previewColors = (opt) =>
     opt.id === 'prettier' ? PRETTIER_PREVIEW[isLight() ? 'light' : 'dark'] : shellSyntax();
+
+  /* --- state ------------------------------------------------------------- */
 
   function load() {
     theme = readJson(KEYS.THEME, theme);
@@ -130,32 +173,106 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     getEditor()?.setWordWrap(editorPrefs.wordWrap);
   }
 
-  function settingsSection(title, ...children) {
-    const section = el('div', 'settings-section');
-    const head = elSpan('settings-section-title', title);
-    section.append(head, ...children);
-    return section;
+  function selectTheme(opt) {
+    // Each theme has a signature accent; follow it while the user has not
+    // picked one of their own over the previous theme's default.
+    const prev = shellOf(theme.theme);
+    const onSignature =
+      !prev.accent || String(theme.accent).toLowerCase() === prev.accent.toLowerCase();
+    if (onSignature && opt.accent) theme.accent = opt.accent;
+    theme.theme = opt.id;
+    persist(KEYS.THEME, theme);
+    applyTheme();
   }
 
-  function settingsRow(label, control) {
-    const row = el('div', 'settings-row');
-    row.append(elSpan('settings-row-label', label), control);
-    return row;
+  /* --- building blocks --------------------------------------------------- */
+
+  function iconSpan(className, html) {
+    const span = el('span', className);
+    span.innerHTML = html;
+    return span;
   }
 
-  function fontSizeSeg() {
-    const wrap = el('div', 'settings-seg');
+  // A miniature of the IDE: rail, editor lines and a bottom panel, so a preset
+  // reads as this application rather than as a swatch.
+  function themeMock(opt) {
+    const mock = el('span', 'mock');
+    mock.style.background = opt.frame;
+    mock.style.color = opt.text;
+
+    const rail = el('span', 'mock-rail');
+    rail.style.background = opt.island;
+    for (let i = 0; i < 3; i += 1) rail.appendChild(el('span', 'mock-dot'));
+
+    const main = el('span', 'mock-main');
+    main.appendChild(el('span', 'mock-bar mock-bar--wide'));
+    const lines = el('span', 'mock-lines');
+    for (const width of [78, 56, 88, 44]) {
+      const line = el('span', 'mock-bar');
+      line.style.width = `${width}%`;
+      lines.appendChild(line);
+    }
+    const panel = el('span', 'mock-panel');
+    panel.style.background = opt.island;
+    const chip = el('span', 'mock-chip');
+    chip.style.background = opt.accent;
+    panel.appendChild(chip);
+    main.append(lines, panel);
+
+    mock.append(rail, main);
+    return mock;
+  }
+
+  function card({ icon, title, aside } = {}, ...children) {
+    const box = el('div', 'sheet-card');
+    if (title) {
+      const head = el('div', 'sheet-card-head');
+      head.append(iconSpan('sheet-card-icon', icon ?? ''), elSpan('sheet-card-title', title));
+      if (aside) head.appendChild(aside);
+      box.appendChild(head);
+    }
+    box.append(...children);
+    return box;
+  }
+
+  function row(label, control) {
+    const line = el('div', 'sheet-row');
+    line.append(elSpan('sheet-row-label', label), control);
+    return line;
+  }
+
+  function themeFeature() {
+    const shell = shellOf(theme.theme);
+    const box = el('div', 'theme-feature');
+    const thumb = el('span', 'theme-feature-thumb');
+    thumb.appendChild(themeMock(shell));
+
+    const info = el('div', 'theme-feature-info');
+    info.append(el('div', 'theme-feature-name', shell.label));
+    const chips = el('div', 'theme-chips');
+    for (const color of [shell.frame, shell.island, shell.accent]) {
+      const chip = el('span', 'theme-chip');
+      chip.style.background = color;
+      chips.appendChild(chip);
+    }
+    info.append(chips, elSpan('theme-feature-note', shell.light ? 'Light shell' : 'Dark shell'));
+
+    box.append(thumb, info);
+    return box;
+  }
+
+  function filterTabs() {
+    const wrap = el('div', 'seg seg--tabs');
     wrap.setAttribute('role', 'group');
-    wrap.setAttribute('aria-label', 'Editor font size');
-    for (const size of FONT_SIZES) {
-      const btn = el('button', `settings-seg-btn${editorPrefs.fontSize === size ? ' on' : ''}`, String(size));
+    wrap.setAttribute('aria-label', 'Filter presets');
+    for (const tab of PRESET_FILTERS) {
+      const btn = el('button', `seg-btn${filter === tab.id ? ' on' : ''}`, tab.label);
       btn.type = 'button';
-      btn.dataset.size = String(size);
-      btn.setAttribute('aria-pressed', String(editorPrefs.fontSize === size));
+      btn.dataset.filter = tab.id;
+      btn.setAttribute('aria-pressed', String(filter === tab.id));
       btn.addEventListener('click', () => {
-        editorPrefs.fontSize = size;
-        persist(KEYS.EDITOR, editorPrefs);
-        getEditor()?.setFontSize(size);
+        filter = tab.id;
+        renderPage();
         sync();
       });
       wrap.appendChild(btn);
@@ -163,92 +280,35 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     return wrap;
   }
 
-  function wordWrapSwitch() {
-    const btn = el('button', `settings-switch${editorPrefs.wordWrap ? ' on' : ''}`);
+  function presetTile(opt) {
+    const on = theme.theme === opt.id;
+    const btn = el('button', `preset${on ? ' on' : ''}`);
     btn.type = 'button';
-    btn.setAttribute('role', 'switch');
-    btn.setAttribute('aria-checked', String(editorPrefs.wordWrap));
-    btn.setAttribute('aria-label', 'Word wrap');
-    const thumb = el('span', 'settings-switch-thumb');
-    btn.appendChild(thumb);
+    btn.dataset.theme = opt.id;
+    btn.setAttribute('aria-pressed', String(on));
+    const thumb = el('span', 'preset-thumb');
+    thumb.appendChild(themeMock(opt));
+    btn.append(thumb, elSpan('preset-name', opt.label));
     btn.addEventListener('click', () => {
-      editorPrefs.wordWrap = !editorPrefs.wordWrap;
-      persist(KEYS.EDITOR, editorPrefs);
-      getEditor()?.setWordWrap(editorPrefs.wordWrap);
+      selectTheme(opt);
       sync();
     });
     return btn;
   }
 
-  function editorThemeGrid() {
-    const wrap = el('div', 'editor-themes');
-    const shell = shellOf(theme.theme);
-    for (const opt of EDITOR_THEME_OPTIONS) {
-      const colors = previewColors(opt);
-      const btn = el('button', `editor-theme-btn${theme.editorTheme === opt.id ? ' on' : ''}`);
-      btn.type = 'button';
-      btn.dataset.editorTheme = opt.id;
-      btn.setAttribute('aria-pressed', theme.editorTheme === opt.id ? 'true' : 'false');
-
-      const preview = el('span', 'editor-preview');
-      preview.style.background = shell.island;
-      const tok = (cls, text, color) => {
-        const span = el('span', cls, text);
-        span.style.color = color;
-        return span;
-      };
-      preview.append(
-        tok('tok-k', 'const', colors.k),
-        tok('tok-f', 'x', colors.f),
-        tok('tok-op', '=', colors.k),
-        tok('tok-n', '42', colors.n),
-        tok('tok-s', '"hi"', colors.s)
-      );
-
-      const text = el('span', 'editor-theme-text');
-      const name = elSpan('editor-theme-name', opt.label);
-      const note = elSpan(
-        'editor-theme-note',
-        opt.id === 'prettier' ? 'Brighter, high-contrast syntax' : `Follows ${shell.label}`
-      );
-      text.append(name, note);
-
-      btn.append(preview, text);
-      btn.addEventListener('click', () => {
-        theme.editorTheme = opt.id;
-        persist(KEYS.THEME, theme);
-        applyTheme();
-      });
-      wrap.appendChild(btn);
-    }
-    return wrap;
-  }
-
-  function themeGrid() {
-    const wrap = el('div', 'themes');
+  function presetSection() {
+    const section = el('section', 'sheet-section');
+    const head = el('div', 'sheet-section-head');
+    head.append(iconSpan('sheet-card-icon', paletteIcon), elSpan('sheet-section-title', 'Select a preset'));
+    head.appendChild(filterTabs());
+    const grid = el('div', 'preset-grid');
     for (const opt of THEME_OPTIONS) {
-      const btn = el('button', `theme-btn${theme.theme === opt.id ? ' on' : ''}`);
-      btn.type = 'button';
-      btn.dataset.theme = opt.id;
-      btn.setAttribute('aria-pressed', theme.theme === opt.id ? 'true' : 'false');
-      const dot = el('span', 'theme-dot');
-      dot.style.background = `linear-gradient(135deg, ${opt.frame} 0 50%, ${opt.island} 50% 100%)`;
-      const label = el('span', 'theme-name', opt.label);
-      btn.append(dot, label);
-      btn.addEventListener('click', () => {
-        // Each theme has a signature accent; follow it while the user has
-        // not picked one of their own over the previous theme's default.
-        const prev = THEME_OPTIONS.find((item) => item.id === theme.theme);
-        const onSignature =
-          !prev?.accent || String(theme.accent).toLowerCase() === prev.accent.toLowerCase();
-        if (onSignature && opt.accent) theme.accent = opt.accent;
-        theme.theme = opt.id;
-        persist(KEYS.THEME, theme);
-        applyTheme();
-      });
-      wrap.appendChild(btn);
+      if (filter === 'dark' && opt.light) continue;
+      if (filter === 'light' && !opt.light) continue;
+      grid.appendChild(presetTile(opt));
     }
-    return wrap;
+    section.append(head, grid);
+    return section;
   }
 
   function swatchRow() {
@@ -270,61 +330,264 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     return wrap;
   }
 
+  function syntaxPreview(colors) {
+    const preview = el('span', 'editor-preview');
+    const tok = (cls, text, color) => {
+      const span = el('span', cls, text);
+      span.style.color = color;
+      return span;
+    };
+    preview.append(
+      tok('tok-k', 'const', colors.k),
+      tok('tok-f', 'x', colors.f),
+      tok('tok-op', '=', colors.k),
+      tok('tok-n', '42', colors.n),
+      tok('tok-s', '"hi"', colors.s)
+    );
+    return preview;
+  }
+
+  function syntaxGrid() {
+    const wrap = el('div', 'syntax-grid');
+    const shell = shellOf(theme.theme);
+    for (const opt of EDITOR_THEME_OPTIONS) {
+      const on = theme.editorTheme === opt.id;
+      const btn = el('button', `syntax-option${on ? ' on' : ''}`);
+      btn.type = 'button';
+      btn.dataset.editorTheme = opt.id;
+      btn.setAttribute('aria-pressed', String(on));
+
+      const preview = syntaxPreview(previewColors(opt));
+      preview.style.background = shell.island;
+      const text = el('span', 'syntax-text');
+      text.append(
+        elSpan('syntax-name', opt.label),
+        elSpan(
+          'syntax-note',
+          opt.id === 'prettier' ? 'Brighter, high-contrast syntax' : `Follows ${shell.label}`
+        )
+      );
+      btn.append(preview, text);
+      btn.addEventListener('click', () => {
+        theme.editorTheme = opt.id;
+        persist(KEYS.THEME, theme);
+        applyTheme();
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  function fontSizeSeg() {
+    const wrap = el('div', 'seg');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Editor font size');
+    for (const size of FONT_SIZES) {
+      const on = editorPrefs.fontSize === size;
+      const btn = el('button', `seg-btn${on ? ' on' : ''}`, String(size));
+      btn.type = 'button';
+      btn.dataset.size = String(size);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.addEventListener('click', () => {
+        editorPrefs.fontSize = size;
+        persist(KEYS.EDITOR, editorPrefs);
+        getEditor()?.setFontSize(size);
+        sync();
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  function wordWrapSwitch() {
+    const btn = el('button', `sheet-switch${editorPrefs.wordWrap ? ' on' : ''}`);
+    btn.type = 'button';
+    btn.setAttribute('role', 'switch');
+    btn.setAttribute('aria-checked', String(editorPrefs.wordWrap));
+    btn.setAttribute('aria-label', 'Word wrap');
+    btn.appendChild(el('span', 'sheet-switch-thumb'));
+    btn.addEventListener('click', () => {
+      editorPrefs.wordWrap = !editorPrefs.wordWrap;
+      persist(KEYS.EDITOR, editorPrefs);
+      getEditor()?.setWordWrap(editorPrefs.wordWrap);
+      sync();
+    });
+    return btn;
+  }
+
+  function repoButton() {
+    const btn = el('button', 'sheet-btn');
+    btn.type = 'button';
+    btn.append(elSpan('sheet-btn-label', 'Open repository'), iconSpan('sheet-btn-icon', externalIcon));
+    btn.addEventListener('click', openRepo);
+    return btn;
+  }
+
+  /* --- pages ------------------------------------------------------------- */
+
+  function pageContent() {
+    const cards = [];
+    if (page === 'appearance') {
+      cards.push(card({}, themeFeature()));
+      cards.push(presetSection());
+      cards.push(card({ icon: paletteIcon, title: 'Accent' }, swatchRow()));
+      cards.push(card({ icon: fileIcon, title: 'Syntax theme' }, syntaxGrid()));
+    } else if (page === 'editor') {
+      cards.push(
+        card(
+          { icon: fileIcon, title: 'Editor' },
+          row('Font size', fontSizeSeg()),
+          row('Word wrap', wordWrapSwitch())
+        )
+      );
+    } else {
+      cards.push(
+        card(
+          { icon: infoIcon, title: 'About' },
+          elSpan(
+            'sheet-note',
+            'MCode is a desktop IDE built on Tauri, with Monaco for editing and xterm for the terminal.'
+          ),
+          row('Source', repoButton())
+        )
+      );
+    }
+
+    if (!query) return cards;
+    return cards.filter((entry) => entry.textContent.toLowerCase().includes(query));
+  }
+
+  function renderPage() {
+    const current = PAGES.find((entry) => entry.id === page) ?? PAGES[0];
+    titleEl.textContent = current.label;
+    const content = pageContent();
+    if (!content.length) {
+      const empty = el('div', 'sheet-empty', 'No settings match that search.');
+      pageEl.replaceChildren(empty);
+      return;
+    }
+    pageEl.replaceChildren(...content);
+  }
+
+  function renderNav() {
+    const items = PAGES.filter((entry) => !query || entry.label.toLowerCase().includes(query));
+    const rows = items.map((entry) => {
+      const on = entry.id === page;
+      const btn = el('button', `sheet-nav-item${on ? ' on' : ''}`);
+      btn.type = 'button';
+      btn.dataset.page = entry.id;
+      btn.setAttribute('aria-current', on ? 'page' : 'false');
+      btn.append(iconSpan('sheet-nav-icon', entry.icon), elSpan('sheet-nav-label', entry.label));
+      btn.addEventListener('click', () => {
+        page = entry.id;
+        renderNav();
+        renderPage();
+        sync();
+      });
+      return btn;
+    });
+    nav.replaceChildren(...rows);
+  }
+
+  /* --- sync -------------------------------------------------------------- */
+
   function sync() {
-    if (pop.classList.contains('hidden')) return;
-    const shell = THEME_OPTIONS.find((opt) => opt.id === theme.theme) ?? THEME_OPTIONS[0];
-    for (const btn of pop.querySelectorAll('.theme-btn')) {
+    if (!sheetOpen) return;
+    for (const btn of nav.querySelectorAll('.sheet-nav-item')) {
+      const on = btn.dataset.page === page;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-current', on ? 'page' : 'false');
+    }
+    for (const btn of pageEl.querySelectorAll('.preset')) {
       const on = btn.dataset.theme === theme.theme;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
     }
-    for (const btn of pop.querySelectorAll('.swatch')) {
-      const on = btn.dataset.accent.toLowerCase() === theme.accent.toLowerCase();
-      btn.classList.toggle('on', on);
+    for (const btn of pageEl.querySelectorAll('.swatch')) {
+      btn.classList.toggle('on', btn.dataset.accent.toLowerCase() === theme.accent.toLowerCase());
     }
-    for (const btn of pop.querySelectorAll('.editor-theme-btn')) {
+    for (const btn of pageEl.querySelectorAll('.syntax-option')) {
       const opt = EDITOR_THEME_OPTIONS.find((item) => item.id === btn.dataset.editorTheme);
       if (!opt) continue;
       const on = theme.editorTheme === opt.id;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
       const colors = previewColors(opt);
+      const shell = shellOf(theme.theme);
       btn.querySelector('.editor-preview').style.background = shell.island;
       btn.querySelector('.tok-k').style.color = colors.k;
       btn.querySelector('.tok-f').style.color = colors.f;
       btn.querySelector('.tok-op').style.color = colors.k;
       btn.querySelector('.tok-n').style.color = colors.n;
       btn.querySelector('.tok-s').style.color = colors.s;
-      btn.querySelector('.editor-theme-note').textContent =
+      btn.querySelector('.syntax-note').textContent =
         opt.id === 'prettier' ? 'Brighter, high-contrast syntax' : `Follows ${shell.label}`;
     }
-    for (const btn of pop.querySelectorAll('.settings-seg-btn')) {
+    for (const btn of pageEl.querySelectorAll('.seg-btn[data-size]')) {
       const on = Number(btn.dataset.size) === editorPrefs.fontSize;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-pressed', String(on));
     }
-    const wrapSwitch = pop.querySelector('.settings-switch');
+    for (const btn of pageEl.querySelectorAll('.seg-btn[data-filter]')) {
+      const on = btn.dataset.filter === filter;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+    const wrapSwitch = pageEl.querySelector('.sheet-switch');
     if (wrapSwitch) {
       wrapSwitch.classList.toggle('on', editorPrefs.wordWrap);
       wrapSwitch.setAttribute('aria-checked', String(editorPrefs.wordWrap));
     }
+    // The theme card wears the live shell colors, so rebuild it on a switch.
+    const feature = pageEl.querySelector('.theme-feature');
+    if (feature) feature.replaceWith(themeFeature());
   }
 
-  function iconSpan(className, html) {
-    const span = el('span', className);
-    span.innerHTML = html;
-    return span;
+  /* --- sheet ------------------------------------------------------------- */
+
+  function onSheetKey(event) {
+    if (event.key === 'Escape') closeSheet();
   }
 
-  function navRow({ icon, label, trail, active = false, onClick }) {
-    const btn = el('button', `qs-item${active ? ' on' : ''}`);
-    btn.type = 'button';
-    if (active) btn.setAttribute('aria-current', 'true');
-    btn.append(iconSpan('qs-icon', icon), el('span', 'qs-label', label));
-    if (trail) btn.appendChild(iconSpan('qs-trail', trail));
-    if (onClick) btn.addEventListener('click', onClick);
-    return btn;
+  function openSheet(next) {
+    hide();
+    if (next) page = next;
+    query = '';
+    search.value = '';
+    sheetOpen = true;
+    renderNav();
+    renderPage();
+    sync();
+    sheet.classList.remove('hidden');
+    document.body.classList.add('sheet-open');
+    anchor.setAttribute('aria-expanded', 'true');
+    document.addEventListener('keydown', onSheetKey);
+    $('settings-sheet-close').focus({ preventScroll: true });
   }
+
+  function closeSheet() {
+    if (!sheetOpen) return;
+    sheetOpen = false;
+    sheet.classList.add('hidden');
+    document.body.classList.remove('sheet-open');
+    anchor.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('keydown', onSheetKey);
+    anchor.focus({ preventScroll: true });
+  }
+
+  search.addEventListener('input', () => {
+    query = search.value.trim().toLowerCase();
+    renderNav();
+    renderPage();
+    sync();
+  });
+
+  sheet.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('[data-sheet-close]')) closeSheet();
+  });
+  $('settings-sheet-close').addEventListener('click', closeSheet);
+
+  /* --- quick settings popover -------------------------------------------- */
 
   async function openRepo() {
     hide();
@@ -335,76 +598,55 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     }
   }
 
-  function go(next) {
-    view = next;
-    render();
-    // Sub-views are taller or shorter than the list; re-anchor so the panel
-    // never hangs off the bottom of the window.
-    placeBeside(anchor.getBoundingClientRect(), pop);
-  }
-
-  function backRow() {
-    const btn = el('button', 'qs-item qs-back');
+  function navRow({ icon, label, trail, onClick }) {
+    const btn = el('button', 'qs-item');
     btn.type = 'button';
-    btn.append(iconSpan('qs-icon', chevronLeftIcon), el('span', 'qs-label', 'Quick settings'));
-    btn.addEventListener('click', () => go('menu'));
+    btn.append(iconSpan('qs-icon', icon), el('span', 'qs-label', label));
+    if (trail) btn.appendChild(iconSpan('qs-trail', trail));
+    if (onClick) btn.addEventListener('click', onClick);
     return btn;
   }
 
   function render() {
     const head = el('div', 'settings-head');
-    const titles = { menu: 'Quick settings', appearance: 'Appearance', settings: 'Settings' };
-    const title = elSpan('settings-title', titles[view] ?? 'Quick settings');
     const close = el('button', 'settings-close');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close quick settings');
     close.innerHTML = closeIcon;
     close.addEventListener('click', hide);
-    head.append(title, close);
+    head.append(elSpan('settings-title', 'Quick settings'), close);
 
-    const body = el('div', 'settings-body');
+    const body = el('div', 'settings-body settings-body--menu');
+    body.append(
+      navRow({
+        icon: paletteIcon,
+        label: 'Appearance',
+        trail: chevronRightIcon,
+        onClick: () => openSheet('appearance'),
+      }),
+      navRow({ icon: githubIcon, label: 'GitHub', trail: externalIcon, onClick: openRepo })
+    );
+
     const foot = el('div', 'settings-foot');
+    foot.append(navRow({ icon: settingsIcon, label: 'Settings', onClick: () => openSheet(page) }));
 
-    if (view === 'appearance') {
-      body.append(
-        backRow(),
-        settingsSection(
-          'Appearance',
-          elSpan('lbl', 'Theme'),
-          themeGrid(),
-          elSpan('lbl', 'Accent'),
-          swatchRow(),
-          elSpan('lbl', 'Editor theme'),
-          editorThemeGrid()
-        )
-      );
-    } else if (view === 'settings') {
-      body.append(
-        backRow(),
-        settingsSection(
-          'Editor',
-          settingsRow('Font size', fontSizeSeg()),
-          settingsRow('Word wrap', wordWrapSwitch())
-        )
-      );
-    } else {
-      body.classList.add('settings-body--menu');
-      body.append(
-        navRow({
-          icon: paletteIcon,
-          label: 'Appearance',
-          trail: chevronRightIcon,
-          onClick: () => go('appearance'),
-        }),
-        navRow({ icon: githubIcon, label: 'GitHub', trail: externalIcon, onClick: openRepo })
-      );
-      foot.append(
-        navRow({ icon: settingsIcon, label: 'Settings', onClick: () => go('settings') })
-      );
-    }
-
-    if (!foot.childElementCount) foot.classList.add('hidden');
     pop.replaceChildren(head, body, foot);
+  }
+
+  function show() {
+    if (sheetOpen) return;
+    popover.show();
+  }
+
+  function hide() {
+    popover.hide();
+    closeSheet();
+  }
+
+  function toggle() {
+    if (sheetOpen) closeSheet();
+    else if (popover.isOpen()) popover.hide();
+    else popover.show();
   }
 
   const popover = createPopover({
@@ -415,30 +657,15 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     place: placeBeside,
   });
 
-  function hide() {
-    popover.hide();
-  }
-
-  // Always open on the root list, never inside whichever view was last used.
-  function openMenu() {
-    view = 'menu';
-    popover.show();
-  }
-
-  function toggleMenu() {
-    if (popover.isOpen()) popover.hide();
-    else openMenu();
-  }
-
   return {
     load,
     applyTheme,
     applyEditorPrefs,
     sync,
-    show: openMenu,
+    show,
     hide,
-    toggle: toggleMenu,
-    isOpen: popover.isOpen,
+    toggle,
+    isOpen: () => sheetOpen || popover.isOpen(),
     get theme() {
       return theme;
     },
