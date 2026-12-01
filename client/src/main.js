@@ -12,7 +12,7 @@ import { initLayout } from './layout.js';
 import { $ } from './dom.js';
 import { baseName, joinPath } from './path.js';
 import { KEYS, persist, readJson } from './storage.js';
-import { searchIcon, filePlusIcon, collapseIcon, folderIcon } from './icons.js';
+import { searchIcon, filePlusIcon, collapseIcon, folderIcon, moiraiLogo } from './icons.js';
 import { createOutput } from './output.js';
 import { createProblemsPanel } from './problems.js';
 import { createStatusBar } from './statusbar.js';
@@ -223,6 +223,7 @@ async function init() {
   searchPanel.load(readJson(KEYS.SEARCH, {}));
 
   $('header-search-btn').innerHTML = searchIcon;
+  $('brand').innerHTML = moiraiLogo;
   $('tree-new-file').innerHTML = filePlusIcon;
   $('tree-new-folder').innerHTML = folderIcon;
   $('tree-collapse').innerHTML = collapseIcon;

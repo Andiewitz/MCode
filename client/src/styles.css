@@ -489,6 +489,23 @@ body.theme-switching *::after {
   width: 18px;
   height: 18px;
 }
+/* Wordmark between the menu and the project chip. The SVG is filled with
+   currentColor, so the theme's mint carries it. */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 16px;
+  padding: 0 2px;
+  margin-right: 2px;
+  color: var(--green);
+  opacity: 0.9;
+}
+.brand svg {
+  display: block;
+  height: 16px;
+  width: auto;
+}
 .header-spacer {
   flex: 1;
 }
