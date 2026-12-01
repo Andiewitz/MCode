@@ -455,12 +455,28 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     return cards;
   }
 
+  // Search checks every page on every keystroke, and building a page's controls
+  // just to read their text is the expensive part of that. Cache the text per
+  // page/filter/theme — the three things that change the words on screen — so a
+  // keystroke only compares strings.
+  const pageTexts = new Map();
+
+  function pageText(id) {
+    const key = `${id}|${filter}|${theme.theme}`;
+    let blocks = pageTexts.get(key);
+    if (!blocks) {
+      blocks = pageCards(id).map((node) => node.textContent.toLowerCase());
+      pageTexts.set(key, blocks);
+    }
+    return blocks;
+  }
+
   // A page counts as a hit when its name or any of its settings matches.
   function pageMatches(id) {
     if (!query) return true;
     const entry = PAGES.find((item) => item.id === id);
     if (entry.label.toLowerCase().includes(query)) return true;
-    return pageCards(id).some((node) => node.textContent.toLowerCase().includes(query));
+    return pageText(id).some((text) => text.includes(query));
   }
 
   function renderPage() {
