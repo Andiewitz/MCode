@@ -1376,12 +1376,19 @@ body.row-resizing {
 #menu-pop:not(.hidden),
 #projects-pop:not(.hidden),
 #settings-pop:not(.hidden) {
-  animation: pop-in 120ms ease-out both;
-  will-change: opacity;
+  animation: pop-in 140ms var(--ease-out) both;
+}
+/* Popovers are measured and positioned before they are revealed. While that
+   happens they must not paint: an unplaced fixed element sits at its static
+   position, and its first composited frame would flash there. */
+.placing {
+  visibility: hidden;
+  animation: none !important;
 }
 @keyframes pop-in {
   from {
     opacity: 0;
+    transform: scale(0.97);
   }
 }
 

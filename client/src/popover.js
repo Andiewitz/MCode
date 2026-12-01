@@ -17,8 +17,15 @@ export function createPopover({ element, anchor, render, place, closeSiblings })
   function show() {
     closeSiblings?.();
     render?.();
+    // Measure and place while the popover is still invisible. A fixed element
+    // that has no coordinates yet lays out at its static position, and WebKit
+    // can composite that first frame (with its backdrop blur) before the
+    // coordinates land, which reads as a flash in the wrong spot.
+    element.classList.add('placing');
     element.classList.remove('hidden');
     place?.(anchor.getBoundingClientRect(), element);
+    element.getBoundingClientRect(); // flush the placement before the reveal
+    element.classList.remove('placing');
     anchor.setAttribute('aria-expanded', 'true');
     open = true;
     setTimeout(() => document.addEventListener('pointerdown', onOutside), 0);
@@ -67,4 +74,5 @@ export function placeBeside(rect, element) {
   const top = Math.max(8, Math.min(rect.bottom - height, window.innerHeight - height - 8));
   element.style.left = `${left}px`;
   element.style.top = `${top}px`;
+  element.style.transformOrigin = 'top left';
 }
