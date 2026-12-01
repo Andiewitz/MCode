@@ -108,10 +108,14 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   let theme = { theme: 'dark', accent: DEFAULT_ACCENT.value, editorTheme: 'auto' };
   let editorPrefs = { fontSize: 13, wordWrap: false };
   let themeSwitchFrame = 0;
+  let themeSwitchTimer = 0;
   let page = 'appearance';
   let filter = 'all';
   let query = '';
   let sheetOpen = false;
+  let presetGrid = null;
+  // The page currently on screen, so only a deliberate switch animates.
+  let shownPage = null;
 
   anchor.innerHTML = settingsIcon;
   $('settings-sheet-close').innerHTML = closeIcon;
@@ -160,12 +164,15 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     const editorTheme = theme.editorTheme === 'prettier' ? `prettier-${theme.theme}` : theme.theme;
     getEditor()?.setTheme(editorTheme);
     sync();
+    const settle = () => document.body.classList.remove('theme-switching');
     cancelAnimationFrame(themeSwitchFrame);
+    clearTimeout(themeSwitchTimer);
     themeSwitchFrame = requestAnimationFrame(() => {
-      themeSwitchFrame = requestAnimationFrame(() =>
-        document.body.classList.remove('theme-switching')
-      );
+      themeSwitchFrame = requestAnimationFrame(settle);
     });
+    // Frames do not run while the window is hidden, and a stuck class would
+    // leave every transition and animation in the shell disabled.
+    themeSwitchTimer = setTimeout(settle, 250);
   }
 
   function applyEditorPrefs() {
@@ -241,6 +248,37 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     return line;
   }
 
+  // Segmented controls share one highlight that slides between options. The
+  // pill is placed in JS because the options are as wide as their labels.
+  function segWrap(label, extraClass) {
+    const wrap = el('div', `seg${extraClass ? ` ${extraClass}` : ''}`);
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', label);
+    wrap.appendChild(el('span', 'seg-ind'));
+    return wrap;
+  }
+
+  function placeSegs(animate) {
+    for (const wrap of pageEl.querySelectorAll('.seg')) {
+      const on = wrap.querySelector('.seg-btn.on');
+      const ind = wrap.querySelector('.seg-ind');
+      // Zero width means the sheet is still hidden and nothing has laid out.
+      if (!on || !ind || !on.offsetWidth) continue;
+      if (!animate || ind.dataset.placed !== '1') {
+        // A freshly rendered control has no previous position to move from.
+        ind.style.transition = 'none';
+        ind.style.width = `${on.offsetWidth}px`;
+        ind.style.transform = `translateX(${on.offsetLeft}px)`;
+        ind.getBoundingClientRect();
+        ind.style.transition = '';
+        ind.dataset.placed = '1';
+      } else {
+        ind.style.width = `${on.offsetWidth}px`;
+        ind.style.transform = `translateX(${on.offsetLeft}px)`;
+      }
+    }
+  }
+
   function themeFeature() {
     const shell = shellOf(theme.theme);
     const box = el('div', 'theme-feature');
@@ -262,17 +300,18 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   }
 
   function filterTabs() {
-    const wrap = el('div', 'seg seg--tabs');
-    wrap.setAttribute('role', 'group');
-    wrap.setAttribute('aria-label', 'Filter presets');
+    const wrap = segWrap('Filter presets', 'seg--tabs');
     for (const tab of PRESET_FILTERS) {
       const btn = el('button', `seg-btn${filter === tab.id ? ' on' : ''}`, tab.label);
       btn.type = 'button';
       btn.dataset.filter = tab.id;
       btn.setAttribute('aria-pressed', String(filter === tab.id));
       btn.addEventListener('click', () => {
+        if (filter === tab.id) return;
         filter = tab.id;
-        renderPage();
+        // Only the tiles change: keeping the section mounted lets the pill
+        // slide to its new option instead of being rebuilt in place.
+        renderPresets();
         sync();
       });
       wrap.appendChild(btn);
@@ -296,18 +335,28 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     return btn;
   }
 
-  function presetSection() {
-    const section = el('section', 'sheet-section');
-    const head = el('div', 'sheet-section-head');
-    head.append(iconSpan('sheet-card-icon', paletteIcon), elSpan('sheet-section-title', 'Select a preset'));
-    head.appendChild(filterTabs());
-    const grid = el('div', 'preset-grid');
+  function fillPresets(grid) {
     for (const opt of THEME_OPTIONS) {
       if (filter === 'dark' && opt.light) continue;
       if (filter === 'light' && !opt.light) continue;
       grid.appendChild(presetTile(opt));
     }
-    section.append(head, grid);
+  }
+
+  function renderPresets() {
+    if (!presetGrid?.isConnected) return;
+    presetGrid.replaceChildren();
+    fillPresets(presetGrid);
+  }
+
+  function presetSection() {
+    const section = el('section', 'sheet-section');
+    const head = el('div', 'sheet-section-head');
+    head.append(iconSpan('sheet-card-icon', paletteIcon), elSpan('sheet-section-title', 'Select a preset'));
+    head.appendChild(filterTabs());
+    presetGrid = el('div', 'preset-grid');
+    fillPresets(presetGrid);
+    section.append(head, presetGrid);
     return section;
   }
 
@@ -379,9 +428,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   }
 
   function fontSizeSeg() {
-    const wrap = el('div', 'seg');
-    wrap.setAttribute('role', 'group');
-    wrap.setAttribute('aria-label', 'Editor font size');
+    const wrap = segWrap('Editor font size');
     for (const size of FONT_SIZES) {
       const on = editorPrefs.fontSize === size;
       const btn = el('button', `seg-btn${on ? ' on' : ''}`, String(size));
@@ -482,16 +529,26 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   function renderPage() {
     const current = PAGES.find((entry) => entry.id === page) ?? PAGES[0];
     titleEl.textContent = current.label;
+    presetGrid = null;
     let content = pageCards(page);
     if (query && !current.label.toLowerCase().includes(query)) {
       content = content.filter((node) => node.textContent.toLowerCase().includes(query));
     }
+    pageEl.classList.remove('page-in');
     if (!content.length) {
       const empty = el('div', 'sheet-empty', 'No settings match that search.');
       pageEl.replaceChildren(empty);
       return;
     }
+    content.forEach((node, index) => node.style.setProperty('--i', String(index)));
     pageEl.replaceChildren(...content);
+    // Typing rebuilds the page on every keystroke, so only a page switch gets
+    // the entrance; search results stay still.
+    if (shownPage !== page) {
+      pageEl.getBoundingClientRect();
+      pageEl.classList.add('page-in');
+    }
+    shownPage = page;
   }
 
   function renderNav() {
@@ -569,6 +626,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     // The theme card wears the live shell colors, so rebuild it on a switch.
     const feature = pageEl.querySelector('.theme-feature');
     if (feature) feature.replaceWith(themeFeature());
+    placeSegs(true);
   }
 
   /* --- sheet ------------------------------------------------------------- */
@@ -607,9 +665,12 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     search.value = '';
     sheetOpen = true;
     renderNav();
+    // Opening animates the sheet itself, so the first page arrives with it.
+    shownPage = page;
     renderPage();
     sync();
     sheet.classList.remove('hidden');
+    placeSegs(false);
     document.body.classList.add('sheet-open');
     anchor.setAttribute('aria-expanded', 'true');
     document.addEventListener('keydown', onSheetKey);
