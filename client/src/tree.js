@@ -6,6 +6,7 @@
 import { invoke, ipcAvailable } from './ipc.js';
 import { chevronDownIcon, folderIcon, fileIcon } from './icons.js';
 import { joinPath } from './path.js';
+import { replay } from './motion.js';
 
 function el(tag, className, textContent) {
   const node = document.createElement(tag);
@@ -128,6 +129,7 @@ function dirNode(entry, onOpen, onStatus, depth) {
       }
     }
     children.classList.remove('hidden');
+    replay(children, 'children-in');
     row.classList.add('expanded');
     row.setAttribute('aria-expanded', 'true');
   }

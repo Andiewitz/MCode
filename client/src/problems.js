@@ -1,6 +1,7 @@
 // Problems panel: renders the marker list pushed by the editor.
 
 import { $, el, elSpan } from './dom.js';
+import { stagger } from './motion.js';
 import { errorIcon, warningIcon, infoIcon } from './icons.js';
 
 export function createProblemsPanel({ onReveal }) {
@@ -42,6 +43,7 @@ export function createProblemsPanel({ onReveal }) {
         return row;
       })
     );
+    stagger(listEl);
   }
 
   return {

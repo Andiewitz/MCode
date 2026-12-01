@@ -2287,6 +2287,222 @@ body.row-resizing {
   height: 14px;
 }
 
+/* --- micro motion ------------------------------------------------------------
+   One-shot entrances replayed by src/motion.js plus press feedback for the rows
+   and controls that do not inherit the shared button base. The reduced-motion
+   rule at the end of this file switches all of it off. */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.96);
+  }
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-3px);
+  }
+}
+@keyframes dot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes crumb-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.995);
+  }
+}
+@keyframes scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* lists and panels that just appeared */
+.anim-in {
+  animation: rise-in var(--base) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+.fade-in {
+  animation: fade-in var(--base) ease-out both;
+}
+.tree-children.children-in > * {
+  animation: rise-in 140ms var(--ease-out) both;
+}
+.tree-children.children-in > *:nth-child(2) {
+  animation-delay: 15ms;
+}
+.tree-children.children-in > *:nth-child(3) {
+  animation-delay: 30ms;
+}
+.tree-children.children-in > *:nth-child(4) {
+  animation-delay: 45ms;
+}
+.tree-children.children-in > *:nth-child(5) {
+  animation-delay: 60ms;
+}
+
+/* tabs: opening one, or moving the active tab */
+.tab.tab-new,
+.tab.tab-activate,
+.term-tab.term-tab-new {
+  animation: tab-in var(--base) var(--ease-out) both;
+}
+
+/* new output lines — the newest only, so reopening the panel does not
+   replay the whole log */
+#output-log .tl:last-child {
+  animation: line-in 140ms var(--ease-out) both;
+}
+
+/* unread dots and counts */
+.rb-dot,
+.out-dot,
+.count-badge {
+  animation: dot-pop 200ms var(--ease-out);
+}
+
+/* breadcrumbs on a file switch */
+#breadcrumbs.crumbs-in > * {
+  animation: crumb-in 160ms var(--ease-out) both;
+}
+#breadcrumbs.crumbs-in > *:nth-child(2) {
+  animation-delay: 18ms;
+}
+#breadcrumbs.crumbs-in > *:nth-child(3) {
+  animation-delay: 36ms;
+}
+#breadcrumbs.crumbs-in > *:nth-child(4) {
+  animation-delay: 54ms;
+}
+#breadcrumbs.crumbs-in > *:nth-child(n + 5) {
+  animation-delay: 70ms;
+}
+
+/* popovers: rows arrive in order, and the popover itself leaves */
+#menu-pop:not(.hidden) > *,
+#projects-pop:not(.hidden) > *,
+#settings-pop:not(.hidden) > * {
+  animation: rise-in 160ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+#menu-pop.closing,
+#projects-pop.closing,
+#settings-pop.closing {
+  animation: pop-out 110ms var(--ease-out) forwards;
+  pointer-events: none;
+}
+/* recent projects arrive one after the other */
+#projects-pop .project-list > * {
+  animation: rise-in 140ms var(--ease-out) both;
+}
+#projects-pop .project-list > *:nth-child(2) {
+  animation-delay: 22ms;
+}
+#projects-pop .project-list > *:nth-child(3) {
+  animation-delay: 44ms;
+}
+#projects-pop .project-list > *:nth-child(4) {
+  animation-delay: 66ms;
+}
+#projects-pop .project-list > *:nth-child(n + 5) {
+  animation-delay: 84ms;
+}
+
+/* the settings sheet: scrim fades in, both leave together */
+#settings-sheet:not(.hidden) .sheet-scrim {
+  animation: scrim-in var(--base) ease both;
+}
+#settings-sheet.sheet-closing .sheet {
+  animation: sheet-out 140ms var(--ease-out) forwards;
+}
+#settings-sheet.sheet-closing .sheet-scrim {
+  animation: scrim-out 140ms ease forwards;
+}
+
+/* rows, fields and controls that only had a hover colour before */
+.row,
+.tree-node,
+.problem-row,
+.term-tab,
+.menu-row,
+.project-row,
+.proj-new,
+.hit,
+.win-btn,
+.inp,
+.sheet-input,
+.tree-note {
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform var(--fast) var(--ease-out);
+}
+.row:active,
+.tree-node:active,
+.problem-row:active,
+.term-tab:active,
+.menu-row:active,
+.project-row:active,
+.proj-new:active,
+.win-btn:active {
+  transform: scale(0.985);
+}
+button svg,
+.tree-node .icon,
+.tab .icon {
+  transition: transform var(--fast) var(--ease-out);
+}
+button:active svg,
+.tree-node:active .icon,
+.tab:active .icon {
+  transform: scale(0.88);
+}
+
+/* the git refresh turns while it is fetching */
+.ib.spinning svg {
+  animation: commit-spin 700ms linear infinite;
+}
+
+/* accent swatches grow a touch under the pointer */
+.swatch:hover {
+  transform: scale(1.12);
+}
+
 /* --- adaptation -------------------------------------------------------------- */
 
 @media (pointer: coarse) {

@@ -393,16 +393,26 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
   let activeIndex = -1;
   let cursorCb = null;
   let markersCb = null;
+  // Which tabs were already on screen, so only a new one animates in.
+  let shownTabs = new Set();
+  let shownActive = null;
 
   function tabLabel(tab) {
     return tab.name || tab.path.split(/[\\/]/).pop() || 'untitled';
   }
 
   function renderTabs() {
+    const seen = new Set();
     tabsBar.replaceChildren(
       ...tabs.map((tab, index) => {
         const node = document.createElement('div');
-        node.className = `tab${index === activeIndex ? ' active' : ''}`;
+        const key = tab.path ?? tabLabel(tab);
+        seen.add(key);
+        const wasShown = shownTabs.has(key);
+        const entered = !wasShown || (index === activeIndex && key !== shownActive);
+        node.className = `tab${index === activeIndex ? ' active' : ''}${
+          entered ? (wasShown ? ' tab-activate' : ' tab-new') : ''
+        }`;
         node.title = tab.path || tabLabel(tab);
         node.tabIndex = 0;
         node.setAttribute('role', 'tab');
@@ -448,6 +458,8 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
         return node;
       })
     );
+    shownTabs = seen;
+    shownActive = activeIndex >= 0 ? tabs[activeIndex].path ?? tabLabel(tabs[activeIndex]) : null;
   }
 
   function refreshMarks(tab) {

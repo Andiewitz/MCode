@@ -5,6 +5,8 @@
 
 export function createPopover({ element, anchor, render, place, closeSiblings }) {
   let open = false;
+  let closeTimer = 0;
+  let closeToken = 0;
 
   const onOutside = (event) => {
     if (element.contains(event.target) || anchor.contains(event.target)) return;
@@ -15,8 +17,16 @@ export function createPopover({ element, anchor, render, place, closeSiblings })
   };
 
   function show() {
+    // A reopen during the close animation cancels it.
+    closeToken += 1;
+    clearTimeout(closeTimer);
+    element.classList.remove('closing');
     closeSiblings?.();
     render?.();
+    // Rows enter in order rather than all at once.
+    [...element.children].forEach((child, index) =>
+      child.style.setProperty('--i', String(Math.min(index, 8)))
+    );
     // Measure and place while the popover is still invisible. A fixed element
     // that has no coordinates yet lays out at its static position, and WebKit
     // can composite that first frame (with its backdrop blur) before the
@@ -35,10 +45,19 @@ export function createPopover({ element, anchor, render, place, closeSiblings })
   function hide() {
     if (!open) return;
     open = false;
-    element.classList.add('hidden');
     anchor.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', onOutside);
     document.removeEventListener('keydown', onKey);
+    // Animate out before taking the popover out of the layout. The token makes
+    // sure a reopen in the meantime is not cancelled by this timer.
+    element.classList.add('closing');
+    const token = ++closeToken;
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (token !== closeToken || open) return;
+      element.classList.remove('closing');
+      element.classList.add('hidden');
+    }, 110);
   }
 
   function toggle() {

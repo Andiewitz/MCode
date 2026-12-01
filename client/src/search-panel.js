@@ -4,6 +4,7 @@
 
 import { $, el, elSpan } from './dom.js';
 import { searchFiles, highlight } from './search.js';
+import { stagger } from './motion.js';
 import { KEYS, persist } from './storage.js';
 import { clockIcon, closeIcon } from './icons.js';
 
@@ -65,6 +66,7 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
         return row;
       })
     );
+    stagger(recentEl);
   }
 
   function remember(query) {
@@ -148,6 +150,7 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
         return [fileRow, ...lineRows];
       })
     );
+    stagger(results);
   }
 
   function resetResults() {

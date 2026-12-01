@@ -3,6 +3,7 @@
 
 import { $, el } from './dom.js';
 import { baseName, relativeTo } from './path.js';
+import { replay } from './motion.js';
 
 const CHEVRON_SEP =
   '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -15,6 +16,7 @@ export function createStatusBar() {
   const sbSpaces = $('sb-spaces');
   const sbEol = $('sb-eol');
   const sbLang = $('sb-lang');
+  let shownPath = null;
 
   function crumb(className, text) {
     return el('span', className, text);
@@ -43,6 +45,12 @@ export function createStatusBar() {
         breadcrumbs.insertAdjacentHTML('beforeend', CHEVRON_SEP);
         breadcrumbs.appendChild(crumb('crumb-file', parts.at(-1)));
       }
+    }
+    // Only a file switch re-enters; cursor moves leave the trail alone.
+    const pathKey = info?.path ?? '';
+    if (pathKey !== shownPath) {
+      shownPath = pathKey;
+      replay(breadcrumbs, 'crumbs-in');
     }
 
     if (info) {

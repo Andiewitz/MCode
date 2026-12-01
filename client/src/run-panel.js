@@ -3,6 +3,7 @@
 
 import { $, el } from './dom.js';
 import { playIcon, chevronDownIcon, plusIcon } from './icons.js';
+import { stagger } from './motion.js';
 
 export const RUN_PRESETS = [
   { name: 'dev', command: 'cargo run' },
@@ -41,6 +42,7 @@ export function createRunPanel({ isIpcAvailable, onRun, setStatus }) {
         return row;
       })
     );
+    stagger(listEl);
   }
 
   async function run(preset) {

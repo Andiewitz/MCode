@@ -5,6 +5,7 @@ import { $, el, elSpan } from './dom.js';
 import { fetchGitStatus, commit } from './git.js';
 import { invoke, ipcAvailable } from './ipc.js';
 import { prettyRemote, joinPath } from './path.js';
+import { stagger } from './motion.js';
 import { gitIcon, githubIcon, refreshIcon } from './icons.js';
 
 export function createGitPanel({ getRootPath, getEditor, setStatus, logOutput, onChanges }) {
@@ -37,7 +38,12 @@ export function createGitPanel({ getRootPath, getEditor, setStatus, logOutput, o
 
   async function refresh() {
     const rootPath = getRootPath();
-    info = ipcAvailable() && rootPath ? await fetchGitStatus(rootPath) : null;
+    refreshBtn.classList.add('spinning');
+    try {
+      info = ipcAvailable() && rootPath ? await fetchGitStatus(rootPath) : null;
+    } finally {
+      refreshBtn.classList.remove('spinning');
+    }
     const changes = info?.changes ?? [];
 
     branchName.textContent = info?.branch || 'no git';
@@ -80,6 +86,7 @@ export function createGitPanel({ getRootPath, getEditor, setStatus, logOutput, o
           return row;
         })
       );
+      stagger(changesEl);
     }
 
     if (!committing && !commitFlash) {

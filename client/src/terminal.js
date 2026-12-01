@@ -159,12 +159,18 @@ export function createTerminal({ host, tabs, onStatus }) {
     return instances.find((inst) => inst.id === activeId) ?? instances[0] ?? null;
   }
 
+  // Terminal instances already seen, so only a new tab animates in.
+  const shownTermTabs = new Set();
+
   function updateTabs() {
     if (!tabs) return;
+    const seen = new Set();
     tabs.replaceChildren(
       ...instances.map((inst) => {
         const tab = document.createElement('div');
-        tab.className = `term-tab${inst.id === activeId ? ' on' : ''}`;
+        const fresh = !shownTermTabs.has(inst.id);
+        seen.add(inst.id);
+        tab.className = `term-tab${inst.id === activeId ? ' on' : ''}${fresh ? ' term-tab-new' : ''}`;
         tab.dataset.id = String(inst.id);
         tab.setAttribute('role', 'tab');
         tab.setAttribute('aria-selected', inst.id === activeId ? 'true' : 'false');
@@ -195,6 +201,8 @@ export function createTerminal({ host, tabs, onStatus }) {
         return tab;
       })
     );
+    shownTermTabs.clear();
+    for (const id of seen) shownTermTabs.add(id);
     tabs.classList.toggle('hidden', instances.length === 0);
   }
 

@@ -3,6 +3,7 @@
 // between hosts so xterm/PTY sessions survive docking changes.
 
 import { $ } from './dom.js';
+import { replay } from './motion.js';
 import { KEYS, persist } from './storage.js';
 import {
   terminalIcon,
@@ -104,7 +105,9 @@ export function createShell({ getLayout, getTerminal, getRootPath, onOutputRead 
       btn.setAttribute('aria-pressed', key === name ? 'true' : 'false');
     }
     for (const [key, view] of Object.entries(sideViews)) {
-      view.classList.toggle('hidden', key !== name);
+      const shown = key === name;
+      view.classList.toggle('hidden', !shown);
+      if (shown) replay(view, 'anim-in');
     }
     getLayout()?.setSideCollapsed(name === '');
     if (name === 'search') setTimeout(() => searchInput.focus(), 0);
@@ -121,7 +124,10 @@ export function createShell({ getLayout, getTerminal, getRootPath, onOutputRead 
       btn.setAttribute('aria-selected', key === bottomTab ? 'true' : 'false');
     }
     for (const [key, view] of Object.entries(bottomViews)) {
-      view.classList.toggle('hidden', key !== bottomTab);
+      const shown = key === bottomTab;
+      view.classList.toggle('hidden', !shown);
+      // Opacity only: a transform over the terminal would blur its canvas.
+      if (shown) replay(view, 'fade-in');
     }
     getLayout()?.setBottomCollapsed(bottomTab === '');
   }

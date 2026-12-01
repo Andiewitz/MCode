@@ -113,6 +113,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   let filter = 'all';
   let query = '';
   let sheetOpen = false;
+  let sheetCloseTimer = 0;
   let presetGrid = null;
   // The page currently on screen, so only a deliberate switch animates.
   let shownPage = null;
@@ -669,6 +670,8 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     shownPage = page;
     renderPage();
     sync();
+    clearTimeout(sheetCloseTimer);
+    sheet.classList.remove('sheet-closing');
     sheet.classList.remove('hidden');
     placeSegs(false);
     document.body.classList.add('sheet-open');
@@ -680,11 +683,18 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
   function closeSheet() {
     if (!sheetOpen) return;
     sheetOpen = false;
-    sheet.classList.add('hidden');
     document.body.classList.remove('sheet-open');
     anchor.setAttribute('aria-expanded', 'false');
     document.removeEventListener('keydown', onSheetKey);
     anchor.focus({ preventScroll: true });
+    // Animate out first; the sheet leaves the layout after it has shrunk away.
+    sheet.classList.add('sheet-closing');
+    clearTimeout(sheetCloseTimer);
+    sheetCloseTimer = setTimeout(() => {
+      if (sheetOpen) return;
+      sheet.classList.remove('sheet-closing');
+      sheet.classList.add('hidden');
+    }, 150);
   }
 
   search.addEventListener('input', () => {
