@@ -42,7 +42,7 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
     }
   }
 
-  function renderRecent() {
+  function renderRecent({ animate = false } = {}) {
     if (!recent.length || input.value) {
       recentWrap.classList.add('hidden');
       return;
@@ -66,7 +66,8 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
         return row;
       })
     );
-    stagger(recentEl);
+    // Rendered after every search, so only animate when the user just acted.
+    if (animate) stagger(recentEl);
   }
 
   function remember(query) {
@@ -176,7 +177,7 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
     clearBtn.addEventListener('click', () => {
       input.value = '';
       results.replaceChildren();
-      renderRecent();
+      renderRecent({ animate: true });
       input.focus();
     });
   }

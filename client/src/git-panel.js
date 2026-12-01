@@ -36,7 +36,9 @@ export function createGitPanel({ getRootPath, getEditor, setStatus, logOutput, o
     remoteChip.title = remote ? `Remote: ${remote}` : 'No git remote configured';
   }
 
-  async function refresh() {
+  // animate only for an explicit click: scheduled refreshes re-render the same
+  // rows and must not replay their entrance.
+  async function refresh({ animate = false } = {}) {
     const rootPath = getRootPath();
     refreshBtn.classList.add('spinning');
     try {
@@ -86,7 +88,7 @@ export function createGitPanel({ getRootPath, getEditor, setStatus, logOutput, o
           return row;
         })
       );
-      stagger(changesEl);
+      if (animate) stagger(changesEl);
     }
 
     if (!committing && !commitFlash) {
@@ -179,7 +181,7 @@ export function createGitPanel({ getRootPath, getEditor, setStatus, logOutput, o
     commitMsg.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') doCommit();
     });
-    refreshBtn.addEventListener('click', refresh);
+    refreshBtn.addEventListener('click', () => refresh({ animate: true }));
   }
 
   return {

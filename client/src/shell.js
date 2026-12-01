@@ -106,8 +106,11 @@ export function createShell({ getLayout, getTerminal, getRootPath, onOutputRead 
     }
     for (const [key, view] of Object.entries(sideViews)) {
       const shown = key === name;
+      const wasShown = !view.classList.contains('hidden');
       view.classList.toggle('hidden', !shown);
-      if (shown) replay(view, 'anim-in');
+      // Re-entering is a user action; a repeated call for the visible view is
+      // not, and replaying there is what made panels flash.
+      if (shown && !wasShown) replay(view, 'anim-in');
     }
     getLayout()?.setSideCollapsed(name === '');
     if (name === 'search') setTimeout(() => searchInput.focus(), 0);
@@ -125,9 +128,10 @@ export function createShell({ getLayout, getTerminal, getRootPath, onOutputRead 
     }
     for (const [key, view] of Object.entries(bottomViews)) {
       const shown = key === bottomTab;
+      const wasShown = !view.classList.contains('hidden');
       view.classList.toggle('hidden', !shown);
       // Opacity only: a transform over the terminal would blur its canvas.
-      if (shown) replay(view, 'fade-in');
+      if (shown && !wasShown) replay(view, 'fade-in');
     }
     getLayout()?.setBottomCollapsed(bottomTab === '');
   }
