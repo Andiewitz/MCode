@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 /// Upper bound for files the client is allowed to open (webview-friendly).
 pub const MAX_TEXT_FILE_BYTES: u64 = 5 * 1024 * 1024;
@@ -233,9 +234,93 @@ fn char_column(line: &str, byte_index: usize) -> u32 {
     line.get(..byte_index).map(|s| s.chars().count() as u32).unwrap_or(1) + 1
 }
 
-/// Search files under `root` for `query`, respecting the panel options.
-/// Walks depth-first with directory skip-lists and size/count caps; one
-/// hit per matching line, up to `limit` hits total.
+/// One file surfaced by `walk_files` (quick-open's flat index).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WalkEntry {
+    pub name: String,
+    pub path: String,
+}
+
+/// Upper bound on files one walk returns (quick-open index size).
+pub const MAX_WALK_FILES: usize = 6_000;
+
+/// Every file under `root` the project's ignores allow, capped at `max`.
+///
+/// The project's own `.gitignore` decides what is generated output and what is
+/// source, so ask git: its file list is tracked + untracked minus every ignore
+/// rule (including `.git/info/exclude`). Outside a git repo there is no
+/// ignore list to follow, so fall back to a walk that skips the well-known
+/// build and dependency directories.
+pub fn walk_files(root: &str, max: usize) -> Vec<PathBuf> {
+    git_files(root, max).unwrap_or_else(|| fs_walk_files(root, max))
+}
+
+/// `git ls-files` view of `root`: None when `root` is not a usable repo.
+fn git_files(root: &str, max: usize) -> Option<Vec<PathBuf>> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+
+    let base = PathBuf::from(root);
+    let mut files = Vec::new();
+    for raw in output.stdout.split(|byte| *byte == 0) {
+        if raw.is_empty() {
+            continue;
+        }
+        // `--cached` still lists paths deleted from the worktree; keep files.
+        let path = base.join(String::from_utf8_lossy(raw).as_ref());
+        if !path.is_file() {
+            continue;
+        }
+        files.push(path);
+        if files.len() >= max {
+            break;
+        }
+    }
+    Some(files)
+}
+
+fn is_skipped_dir(name: &str) -> bool {
+    name.starts_with('.') || SKIP_DIRS.iter().any(|skip| name.eq_ignore_ascii_case(skip))
+}
+
+/// Depth-first walk with the build/cache skip-list, used without git.
+fn fs_walk_files(root: &str, max: usize) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut stack = vec![PathBuf::from(root)];
+    while let Some(dir) = stack.pop() {
+        let Ok(items) = fs::read_dir(&dir) else { continue };
+        for item in items.flatten() {
+            let Ok(meta) = item.metadata() else { continue };
+            if meta.is_dir() {
+                let name = item.file_name();
+                if is_skipped_dir(&name.to_string_lossy()) {
+                    continue;
+                }
+                stack.push(item.path());
+                continue;
+            }
+            if !meta.is_file() {
+                continue;
+            }
+            files.push(item.path());
+            if files.len() >= max {
+                return files;
+            }
+        }
+    }
+    files
+}
+
+/// Search files under `root` for `query`, respecting the panel options and
+/// the project's ignores; one hit per matching line, up to `limit` hits total.
 pub fn search_dir(
     root: &str,
     query: &str,
@@ -247,38 +332,16 @@ pub fn search_dir(
     let matcher = compile_matcher(query, case_sensitive, whole_word, use_regex)?;
     let limit = limit.clamp(1, 500);
     let mut hits = Vec::new();
-    let mut stack = vec![PathBuf::from(root)];
-    let mut searched = 0usize;
 
-    while let Some(dir) = stack.pop() {
+    for path in walk_files(root, MAX_SEARCH_FILES) {
         if hits.len() >= limit {
             break;
         }
-        let Ok(items) = fs::read_dir(&dir) else { continue };
-        for item in items.flatten() {
-            if hits.len() >= limit {
-                break;
-            }
-            let Ok(meta) = item.metadata() else { continue };
-            let path = item.path();
-            if meta.is_dir() {
-                let name = item.file_name();
-                let name = name.to_string_lossy();
-                if name.starts_with('.') || SKIP_DIRS.iter().any(|skip| name.eq_ignore_ascii_case(skip)) {
-                    continue;
-                }
-                stack.push(path);
-                continue;
-            }
-            if !meta.is_file() || meta.len() > MAX_SEARCH_FILE_BYTES {
-                continue;
-            }
-            searched += 1;
-            if searched > MAX_SEARCH_FILES {
-                return Ok(hits);
-            }
-            search_file(&path, &matcher, &mut hits, limit);
+        match fs::metadata(&path) {
+            Ok(meta) if meta.is_file() && meta.len() <= MAX_SEARCH_FILE_BYTES => {}
+            _ => continue,
         }
+        search_file(&path, &matcher, &mut hits, limit);
     }
     Ok(hits)
 }
@@ -478,6 +541,68 @@ mod tests {
         let found = hits(&dir, "needle", false, false, false);
         assert_eq!(found.len(), 1, "only ok.txt is searched");
         assert!(found[0].path.ends_with("ok.txt"));
+    }
+
+    fn git_available() -> bool {
+        Command::new("git")
+            .arg("--version")
+            .output()
+            .map(|out| out.status.success())
+            .unwrap_or(false)
+    }
+
+    fn init_repo(dir: &TempDir) {
+        Command::new("git")
+            .arg("-C")
+            .arg(dir.path())
+            .args(["init", "-q"])
+            .status()
+            .expect("git init");
+    }
+
+    #[test]
+    fn walk_skips_gitignored_output() {
+        if !git_available() {
+            return;
+        }
+        let dir = TempDir::new("walkignore");
+        init_repo(&dir);
+        fs::write(dir.join(".gitignore"), "generated/\n*.log\n").unwrap();
+        fs::create_dir_all(dir.0.join("generated")).unwrap();
+        fs::write(dir.0.join("generated").join("out.rs"), "x").unwrap();
+        fs::create_dir_all(dir.0.join("src")).unwrap();
+        fs::write(dir.0.join("src").join("main.rs"), "x").unwrap();
+        fs::write(dir.join("debug.log"), "x").unwrap();
+
+        let rel: Vec<String> = walk_files(dir.path(), 100)
+            .iter()
+            .map(|path| {
+                path.strip_prefix(&dir.0)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert!(rel.contains(&"src/main.rs".to_string()), "{rel:?}");
+        assert!(!rel.iter().any(|path| path.starts_with("generated")), "{rel:?}");
+        assert!(!rel.iter().any(|path| path.ends_with(".log")), "{rel:?}");
+    }
+
+    #[test]
+    fn search_skips_gitignored_files() {
+        if !git_available() {
+            return;
+        }
+        let dir = TempDir::new("searchignore");
+        init_repo(&dir);
+        fs::write(dir.join(".gitignore"), "generated/\n").unwrap();
+        fs::create_dir_all(dir.0.join("generated")).unwrap();
+        fs::write(dir.0.join("generated").join("copy.txt"), "needle\n").unwrap();
+        fs::write(dir.join("real.txt"), "needle\n").unwrap();
+
+        let found = hits(&dir, "needle", false, false, false);
+        assert_eq!(found.len(), 1, "only the non-ignored file is searched");
+        assert!(found[0].path.ends_with("real.txt"));
     }
 
     #[test]

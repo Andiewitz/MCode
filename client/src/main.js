@@ -394,7 +394,10 @@ $('branch-chip').addEventListener('click', () => {
   gitPanel.refresh();
 });
 $('run-chip').addEventListener('click', () => runPanel.run(runPanel.presets[0]));
-$('header-search-btn').addEventListener('click', () => shell.setSideTool('search'));
+$('header-search-btn').addEventListener('click', () => {
+  shell.setSideTool('search');
+  searchPanel.focus();
+});
 $('tree-collapse').addEventListener('click', () => tree?.collapseAll());
 $('tree-new-folder').addEventListener('click', async () => {
   if (!rootPath) return setStatus('Open a project first');

@@ -169,6 +169,12 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
     results.replaceChildren();
   }
 
+  /** Put the caret in the query box (the header search button lands here). */
+  function focus() {
+    input.focus();
+    input.select();
+  }
+
   function bind() {
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') run();
@@ -200,6 +206,7 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
     renderRecent,
     run,
     resetResults,
+    focus,
     get opts() {
       return opts;
     },

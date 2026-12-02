@@ -4,7 +4,7 @@
 //! processes, and any feature crates wired in from `features/`.
 //! The client (`client/`) talks to this code through Tauri IPC (`invoke`).
 
-use file_explorer::{DirEntry, SearchHit};
+use file_explorer::{DirEntry, SearchHit, WalkEntry};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -40,6 +40,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             fs_default_root,
             fs_list_dir,
+            fs_walk,
             fs_read_text_file,
             fs_write_text_file,
             fs_create_file,
@@ -74,6 +75,22 @@ fn fs_default_root() -> Result<String, String> {
 #[tauri::command]
 fn fs_list_dir(path: String) -> Result<Vec<DirEntry>, String> {
     file_explorer::list_dir(&path).map_err(|err| err.to_string())
+}
+
+/// Flat project file list for quick-open, following the project's .gitignore.
+#[tauri::command]
+fn fs_walk(root: String, max: Option<usize>) -> Result<Vec<WalkEntry>, String> {
+    let max = max.unwrap_or(file_explorer::MAX_WALK_FILES).clamp(1, 50_000);
+    Ok(file_explorer::walk_files(&root, max)
+        .into_iter()
+        .map(|path| WalkEntry {
+            name: path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            path: path.to_string_lossy().into_owned(),
+        })
+        .collect())
 }
 
 #[tauri::command]
