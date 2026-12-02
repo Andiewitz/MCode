@@ -12,7 +12,7 @@ function menuRow(text, action) {
   return btn;
 }
 
-export function createMenuPopover({ getVersion, onSettings, onWebSearch, closeSiblings }) {
+export function createMenuPopover({ getVersion, onSettings, onWebSearch, onPalette, closeSiblings }) {
   const pop = $('menu-pop');
   const anchor = $('menu-btn');
 
@@ -26,6 +26,10 @@ export function createMenuPopover({ getVersion, onSettings, onWebSearch, closeSi
     render() {
       const version = getVersion();
       pop.replaceChildren(
+        menuRow('Command Palette', () => {
+          popover.hide();
+          onPalette?.();
+        }),
         menuRow('Settings', () => {
           popover.hide();
           onSettings();

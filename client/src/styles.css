@@ -2533,6 +2533,172 @@ button:active svg,
   transform: scale(1.12);
 }
 
+/* --- command palette --------------------------------------------------------- */
+
+#palette {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 16px;
+}
+.palette-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.34);
+  animation: scrim-in var(--base) ease both;
+}
+.palette-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  max-height: 60vh;
+  min-height: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: var(--island-2);
+  background-image: radial-gradient(
+    130% 100% at 100% 0%,
+    color-mix(in srgb, var(--accent) 10%, transparent),
+    transparent 62%
+  );
+  -webkit-backdrop-filter: var(--island-blur);
+  backdrop-filter: var(--island-blur);
+  box-shadow: 0 26px 62px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--line);
+  animation: palette-in var(--base) var(--ease-out) both;
+}
+#palette.closing .palette-card {
+  animation: palette-out 130ms var(--ease-out) forwards;
+  pointer-events: none;
+}
+#palette.closing .palette-scrim {
+  animation: scrim-out 130ms ease forwards;
+}
+.palette-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-dim);
+}
+.palette-icon {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.palette-input {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text-strong);
+  font-family: inherit;
+  font-size: 14px;
+}
+.palette-input::placeholder {
+  color: var(--text-dim);
+}
+.palette-mode {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.palette-list {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+}
+.palette-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease,
+    transform var(--fast) var(--ease-out);
+}
+#palette:not(.hidden) .palette-row {
+  animation: rise-in 150ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 14ms);
+}
+.palette-row .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.palette-row .hint {
+  flex: none;
+  max-width: 46%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.palette-row.on {
+  background: var(--sel);
+  color: var(--text-strong);
+}
+.palette-row.on .hint {
+  color: var(--text);
+}
+.palette-row:active {
+  transform: scale(0.99);
+}
+.palette-empty {
+  padding: 14px 12px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.palette-foot {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.985);
+  }
+}
+@keyframes palette-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+}
+
 /* --- adaptation -------------------------------------------------------------- */
 
 @media (pointer: coarse) {

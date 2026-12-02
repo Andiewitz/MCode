@@ -218,6 +218,38 @@
       </footer>
     </div>
 
+    <!-- command palette -->
+    <div
+      id="palette"
+      class="hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="palette-mode"
+    >
+      <div id="palette-scrim" class="palette-scrim" data-palette-close></div>
+      <div class="palette-card">
+        <div class="palette-field">
+          <span class="palette-icon" id="palette-icon"></span>
+          <input
+            id="palette-input"
+            class="palette-input"
+            type="text"
+            placeholder="Search files by name"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Command palette"
+            aria-controls="palette-list"
+          />
+          <span class="palette-mode" id="palette-mode">Files</span>
+        </div>
+        <div id="palette-list" class="palette-list" role="listbox" aria-label="Results"></div>
+        <div class="palette-foot">
+          <span>↑↓ move · Enter select · Esc close</span>
+          <span id="palette-hint">Enter opens · Esc closes</span>
+        </div>
+      </div>
+    </div>
+
     <!-- main menu popover -->
     <div id="menu-pop" class="hidden" role="menu" aria-label="Menu"></div>
 

@@ -42,4 +42,4 @@ Header wordmark pass across all four themes is documented in `docs/screenshots/`
       git CLI; branch chip, remote chip, change list with status colors,
       commit from the side panel)
 - [x] Problems panel (Monaco markers, click to jump)
-- [ ] Command palette
+- [x] Command palette (`Ctrl+P` files, `Ctrl+Shift+P` commands)

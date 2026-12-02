@@ -22,6 +22,7 @@ import { createGitPanel } from './git-panel.js';
 import { createSettingsPanel } from './settings-panel.js';
 import { createProjectsPanel } from './projects-panel.js';
 import { createMenuPopover } from './menu.js';
+import { createPalette } from './palette.js';
 import { createShell } from './shell.js';
 
 /* --- state ------------------------------------------------------------ */
@@ -38,6 +39,7 @@ let shell;
 let menu;
 let settings;
 let projects;
+let palette;
 
 /* --- panels ------------------------------------------------------------ */
 
@@ -98,6 +100,7 @@ menu = createMenuPopover({
       setStatus(`Web search failed: ${err}`);
     }
   },
+  onPalette: () => palette?.toggle('files'),
   closeSiblings: () => {
     settings?.hide();
     projects?.hide();
@@ -110,6 +113,32 @@ shell = createShell({
   onOutputRead: output.markRead,
 });
 
+// Ctrl+P quick-opens files, Ctrl+Shift+P runs commands. The command list is a
+// getter so every entry sees the live shell/editor state.
+palette = createPalette({
+  getRootPath: () => rootPath,
+  getCommands: () => [
+    { label: 'Go to File…', hint: 'Ctrl+P', run: () => palette.show('files') },
+    { label: 'Run a Command…', hint: 'Ctrl+Shift+P', run: () => palette.show('commands') },
+    { label: 'Search in Files', hint: 'Ctrl+Shift+F', run: () => shell.setSideTool('search') },
+    { label: 'Show File Explorer', hint: 'Ctrl+B', run: () => shell.toggleSideTool('files') },
+    {
+      label: 'Show Git Panel',
+      run: () => {
+        shell.setSideTool('git');
+        gitPanel.refresh({ animate: true });
+      },
+    },
+    { label: 'Show Problems', run: () => shell.toggleBottomTab('problems') },
+    { label: 'Toggle Terminal', hint: 'Ctrl+`', run: () => shell.toggleBottomTab('terminal') },
+    { label: 'Toggle Terminal Sidebar', run: () => shell.setRightOpen(!shell.rightOpen) },
+    { label: 'Save File', hint: 'Ctrl+S', run: () => editor?.save(saveReporter) },
+    { label: 'Open Settings', run: () => settings.show() },
+    { label: 'Reload Window', run: () => location.reload() },
+  ],
+  onOpenFile: (path) => openPath(path),
+});
+
 /* --- status + project switching ---------------------------------------- */
 
 function updateStatus() {
@@ -118,13 +147,17 @@ function updateStatus() {
   tree?.setActiveFile(info?.path ?? null);
 }
 
-async function openFileFromTree(entry) {
+async function openPath(path) {
   try {
-    const text = await invoke('fs_read_text_file', { path: entry.path });
-    editor.open({ name: entry.name, path: entry.path, text });
+    const text = await invoke('fs_read_text_file', { path });
+    editor.open({ name: baseName(path), path, text });
   } catch (err) {
-    setStatus(`Could not open ${entry.name}: ${err}`);
+    setStatus(`Could not open ${baseName(path)}: ${err}`);
   }
+}
+
+function openFileFromTree(entry) {
+  return openPath(entry.path);
 }
 
 async function refreshTree() {
@@ -159,6 +192,7 @@ async function switchProject(path) {
   persist(KEYS.PROJECT, { path });
   projects.remember(path);
   projects.hide();
+  palette.invalidate();
   searchPanel.resetResults();
   try {
     await applyProjectSwitch({
@@ -194,6 +228,11 @@ function saveReporter(message) {
 
 window.addEventListener('keydown', (event) => {
   const mod = event.ctrlKey || event.metaKey;
+  if (mod && event.key.toLowerCase() === 'p') {
+    event.preventDefault();
+    palette.toggle(event.shiftKey ? 'commands' : 'files');
+    return;
+  }
   if (mod && !event.shiftKey && event.key.toLowerCase() === 's') {
     event.preventDefault();
     editor?.save(saveReporter);
