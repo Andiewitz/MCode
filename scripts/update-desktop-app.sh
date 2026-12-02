@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Update the installed MCode desktop app:
+# Update the installed Moirai desktop app:
 #   1. build the binary (release by default, MCODE_PROFILE=debug for a quick one)
 #   2. point the launcher (~/.local/share/applications/mcode.desktop) at it
 #
@@ -38,7 +38,7 @@ else
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=MCode
+Name=Moirai
 Comment=Lightweight IDE (Tauri)
 Exec=$BIN
 Path=$PWD
@@ -54,4 +54,4 @@ command -v update-desktop-database >/dev/null 2>&1 &&
 
 echo "==> launcher updated: $DESKTOP"
 echo "    Exec -> $BIN"
-echo "==> quit MCode if it is running, then start it again from your app menu."
+echo "==> quit Moirai if it is running, then start it again from your app menu."
