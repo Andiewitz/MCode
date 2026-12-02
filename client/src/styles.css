@@ -502,8 +502,10 @@ body.theme-switching *::after {
   opacity: 0.9;
 }
 /* Paper's accent is a dark green on a light page; at 16px the thin strokes
-   need full strength or the wordmark greys out. */
-[data-theme='paper'] .brand {
+   need full strength or the wordmark greys out. Graphite is pure black, where
+   the same 10% fade reads as haze, so it runs at full strength too. */
+[data-theme='paper'] .brand,
+[data-theme='graphite'] .brand {
   opacity: 1;
 }
 /* Ember reads warm — mint would be the only cool note in the header, so the
