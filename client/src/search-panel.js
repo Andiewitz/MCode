@@ -108,14 +108,25 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
       return;
     }
 
-    // group per file, keep order
+    // Group per file and show the busiest files first: a hit is only as useful
+    // as the company it keeps, and walk order is filesystem-dependent.
     const byFile = new Map();
     for (const hit of hits) {
       if (!byFile.has(hit.path)) byFile.set(hit.path, []);
       byFile.get(hit.path).push(hit);
     }
+    const grouped = Array.from(byFile.entries()).sort(
+      (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])
+    );
+    const summary = elSpan(
+      'lbl list-label',
+      `${hits.length} match${hits.length === 1 ? '' : 'es'} in ${byFile.size} file${
+        byFile.size === 1 ? '' : 's'
+      }`
+    );
     results.replaceChildren(
-      ...Array.from(byFile.entries()).flatMap(([path, fileHits]) => {
+      summary,
+      ...grouped.flatMap(([path, fileHits]) => {
         const parts = path.split(/[\\/]/);
         const fileRow = el('button', 'row');
         fileRow.type = 'button';

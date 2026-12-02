@@ -162,6 +162,8 @@ function openFileFromTree(entry) {
 
 async function refreshTree() {
   if (!rootPath) return;
+  // New, renamed or deleted files make the quick-open index stale.
+  palette?.invalidate();
   tree = await mountFileTree($('file-tree'), {
     rootPath,
     onOpen: openFileFromTree,
@@ -315,6 +317,7 @@ async function init() {
     });
     // Debug/e2e hook: drive the shell from tests without Tauri IPC.
     window.__mcode = { editor, terminal, tree };
+    palette.warm();
     problems.render();
     setStatus('Running outside Tauri — IPC unavailable');
     gitPanel.reset();
@@ -366,6 +369,9 @@ async function init() {
 
   // Debug/e2e hook: drive the shell from tests without Tauri IPC.
   window.__mcode = { editor, terminal, tree };
+
+  // Index in the background so the first Ctrl+P lists files immediately.
+  palette.warm();
 
   shell.setSideTool(shell.sideTool || 'files');
   shell.setBottomTab(shell.termDock === 'right' ? shell.bottomTab : shell.bottomTab || 'terminal');

@@ -1,46 +1,136 @@
-// Fuzzy matching for the command palette. Kept free of DOM/IPC so the ranking
-// can be unit tested: a later character match is worth less than a run of
-// adjacent matches or a match right after a path separator, which is what
-// makes "mj" land on "main.js" instead of "jsconfig.json".
+// Ranking for the command palette's file quick-open.
+//
+// Matching is basename-first on purpose: someone typing "main" means main.js,
+// not four letters scattered across src-tauri/gen/schemas/linux-schema.json.
+// A query with a path separator switches to matching the relative path, so
+// "src/main" and "features/file" still work.
+
+import { baseName, pathDepth } from './path.js';
+
+const BOUNDARIES = '/\\_-. ';
+// Gaps cost a point per skipped character, capped so one long jump cannot
+// swamp everything the matched characters earned.
+const MAX_GAP_PENALTY = 12;
 
 function isBoundary(ch) {
-  return ch === undefined || '/\\_-. '.includes(ch);
+  return ch === undefined || BOUNDARIES.includes(ch);
 }
 
-/** Score `query` against `text`; -1 means it is not a subsequence match. */
-export function fuzzyScore(query, text) {
-  const q = String(query ?? '').trim().toLowerCase();
-  if (!q) return 1;
+function stem(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+}
+
+function extension(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1) : '';
+}
+
+/**
+ * Best alignment score of `query` inside `text`, or 0 when `query` is not a
+ * subsequence of it. Runs and word starts score up, skipped characters down.
+ */
+export function matchScore(query, text) {
+  const q = String(query ?? '').toLowerCase();
   const t = String(text ?? '').toLowerCase();
-  let qi = 0;
-  let score = 0;
-  let streak = 0;
+  if (!q) return 1;
+  if (q.length > t.length) return 0;
 
-  for (let ti = 0; ti < t.length && qi < q.length; ti++) {
-    if (t[ti] !== q[qi]) {
-      streak = 0;
-      continue;
+  let best = 0;
+  for (let start = 0; start < t.length; start++) {
+    if (t[start] !== q[0]) continue;
+    let score = 0;
+    let streak = 0;
+    let ti = start;
+    for (let qi = 0; qi < q.length; qi++) {
+      if (qi > 0) {
+        ti += 1;
+        let gap = 0;
+        while (ti < t.length && t[ti] !== q[qi]) {
+          ti++;
+          gap++;
+        }
+        if (ti >= t.length) {
+          score = 0;
+          break;
+        }
+        score -= Math.min(gap, MAX_GAP_PENALTY);
+        if (gap > 0) streak = 0;
+      }
+      let bonus = 1;
+      if (isBoundary(t[ti - 1])) bonus += 8;
+      if (streak > 0) bonus += 4 * Math.min(streak, 4);
+      score += bonus;
+      streak++;
     }
-    let bonus = 1;
-    if (ti === 0 || isBoundary(t[ti - 1])) bonus += 9;
-    if (streak > 0) bonus += Math.min(streak, 6) * 2;
-    score += bonus;
-    streak++;
-    qi++;
+    if (score > best) best = score;
   }
-  if (qi < q.length) return -1;
-  // Of two equal matches, prefer the shorter (more specific) candidate.
-  return score - Math.min(t.length, 80) * 0.1;
+  return Math.max(best, 0);
 }
 
-/** Items whose text matches `query`, best first. Keeps input order when empty. */
+/**
+ * Name-shaped preferences on top of alignment: the whole name, then the stem,
+ * then a prefix, then a mid-name hit; and "md" or "js" means the extension.
+ */
+function nameBonus(name, needle) {
+  const root = stem(name);
+  const ext = extension(name);
+  let bonus = 0;
+  if (name === needle) bonus += 400;
+  else if (root === needle) bonus += 260;
+  else if (name.startsWith(needle)) bonus += 160;
+  else if (name.includes(needle)) bonus += 90;
+  if (ext === needle) bonus += 220;
+  else if (ext.startsWith(needle)) bonus += 140;
+  return bonus;
+}
+
+/**
+ * Files ranked for `query`. A query with a separator matches the path;
+ * otherwise it matches file names. Ties go to shallower files, then
+ * alphabetically, so results are stable.
+ */
+export function rankFiles(query, files) {
+  const q = String(query ?? '').trim();
+  if (!q) return [...files];
+  const needle = q.toLowerCase();
+  const pathQuery = /[/\\]/.test(needle);
+
+  const scored = [];
+  for (const file of files) {
+    const rel = String(file.rel);
+    let score = 0;
+
+    if (pathQuery) {
+      const text = rel.toLowerCase();
+      const raw = matchScore(needle, text);
+      if (raw <= 0) continue;
+      score = raw + (text === needle ? 400 : 0);
+    } else {
+      const name = baseName(rel).toLowerCase();
+      const raw = matchScore(needle, name);
+      if (raw <= 0) continue;
+      score = raw + nameBonus(name, needle);
+    }
+
+    scored.push({ file, score, depth: pathDepth(rel) });
+  }
+
+  scored.sort(
+    (a, b) =>
+      b.score - a.score || a.depth - b.depth || String(a.file.rel).localeCompare(String(b.file.rel))
+  );
+  return scored.map((entry) => entry.file);
+}
+
+/** Generic ranking for labelled items (the command list). */
 export function rank(query, items, getText = (item) => item.label ?? '') {
   if (!String(query ?? '').trim()) return [...items];
   const scored = [];
   for (const item of items) {
     const text = getText(item);
-    const score = fuzzyScore(query, text);
-    if (score < 0) continue;
+    const score = matchScore(query, text);
+    if (score <= 0) continue;
     scored.push({ item, score, text });
   }
   scored.sort(

@@ -5,6 +5,11 @@ export function baseName(path = '') {
   return path.split(/[\\/]/).filter(Boolean).pop() || path;
 }
 
+// Number of path segments, used to prefer shallower files when ranking.
+export function pathDepth(path = '') {
+  return path.split(/[\\/]/).filter(Boolean).length;
+}
+
 export function prettyRemote(url) {
   const cleaned = url.replace(/\.git$/i, '');
   const github = cleaned.match(/github\.com[:/]+(.+)$/i);

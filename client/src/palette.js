@@ -1,59 +1,23 @@
 // Command palette: Ctrl+P quick-opens project files, Ctrl+Shift+P runs shell
-// commands. The explorer tree is lazy, so the palette builds its own flat
-// index of the project once per root and keeps it until the root changes.
+// commands. The explorer tree is lazy, so the palette keeps its own flat index
+// of the project: built in the background, refreshed when it may be stale, and
+// dropped when the project or the file tree changes.
 
 import { $, el } from './dom.js';
-import { invoke, ipcAvailable } from './ipc.js';
+import { ipcAvailable } from './ipc.js';
 import { baseName } from './path.js';
 import { fileIcon, paletteIcon, searchIcon } from './icons.js';
-import { rank } from './fuzzy.js';
+import { rankFiles, rank } from './fuzzy.js';
+import { collectFiles } from './file-index.js';
 
 const MAX_ROWS = 40;
-const MAX_FILES = 6000;
-// Directories nobody wants to fuzzy-open a file from.
-const SKIP_DIRS = new Set([
-  'node_modules',
-  'target',
-  'dist',
-  'build',
-  'vendor',
-  'coverage',
-  'venv',
-  '__pycache__',
-]);
-
-function relPath(root, path) {
-  const rel = path.startsWith(root) ? path.slice(root.length) : path;
-  return rel.replace(/^[\\/]+/, '');
-}
+// An index this old may predate files added by git, a build or a terminal
+// command, so opening the palette refreshes it in the background.
+const STALE_MS = 5000;
 
 function dirPart(rel) {
   const cut = Math.max(rel.lastIndexOf('/'), rel.lastIndexOf('\\'));
   return cut > 0 ? rel.slice(0, cut) : '.';
-}
-
-/** Flat list of files under `rootPath` (depth-first, caps and skip dirs). */
-export async function collectFiles(rootPath, { max = MAX_FILES } = {}) {
-  const files = [];
-  const stack = [rootPath];
-  while (stack.length > 0 && files.length < max) {
-    const dir = stack.pop();
-    let entries;
-    try {
-      entries = await invoke('fs_list_dir', { path: dir });
-    } catch {
-      continue; // unreadable directory — keep walking the rest
-    }
-    for (const entry of entries) {
-      if (entry.is_dir) {
-        const name = entry.name.toLowerCase();
-        if (!name.startsWith('.') && !SKIP_DIRS.has(name)) stack.push(entry.path);
-      } else if (files.length < max) {
-        files.push({ name: entry.name, path: entry.path });
-      }
-    }
-  }
-  return files;
 }
 
 export function createPalette({ getRootPath, getCommands, onOpenFile }) {
@@ -71,6 +35,7 @@ export function createPalette({ getRootPath, getCommands, onOpenFile }) {
   let items = [];
   let files = null;
   let filesRoot = null;
+  let filesAt = 0;
   let filesToken = 0;
   let closeToken = 0;
   let closeTimer = 0;
@@ -78,22 +43,36 @@ export function createPalette({ getRootPath, getCommands, onOpenFile }) {
 
   iconEl.innerHTML = searchIcon;
 
-  async function ensureFiles() {
+  /** Walk the project now; `keep` leaves the old list on screen meanwhile. */
+  function build(rootPath, { keep = false } = {}) {
+    const token = ++filesToken;
+    filesAt = Date.now();
+    if (!keep) {
+      files = null;
+      filesRoot = rootPath;
+    }
+    collectFiles(rootPath).then(
+      (found) => {
+        if (token !== filesToken) return;
+        files = found;
+        filesRoot = rootPath;
+        if (open) render();
+      },
+      () => {
+        // Keep the old list and let the next open retry.
+        if (token === filesToken) filesAt = 0;
+      }
+    );
+  }
+
+  /** Build the index when missing, or refresh it when it may be stale. */
+  function ensureFiles() {
+    if (!ipcAvailable()) return;
     const rootPath = getRootPath();
     if (!rootPath) return;
-    if (files && filesRoot === rootPath) return;
-    filesRoot = rootPath;
-    files = null;
-    const token = ++filesToken;
-    let found = [];
-    try {
-      found = await collectFiles(rootPath);
-    } catch {
-      found = [];
-    }
-    if (token !== filesToken) return;
-    files = found.map((file) => ({ ...file, rel: relPath(rootPath, file.path) }));
-    if (open) render();
+    const current = Boolean(files) && filesRoot === rootPath;
+    if (current && Date.now() - filesAt < STALE_MS) return;
+    build(rootPath, { keep: current });
   }
 
   function paint() {
@@ -110,13 +89,16 @@ export function createPalette({ getRootPath, getCommands, onOpenFile }) {
     let notice = '';
 
     if (mode === 'files') {
-      if (!ipcAvailable()) notice = 'Quick open needs the desktop app';
-      else if (!getRootPath()) notice = 'Open a project to quick-open its files';
-      else if (!files) {
-        notice = 'Indexing project…';
+      if (!ipcAvailable()) {
+        notice = 'Quick open needs the desktop app';
+      } else if (!getRootPath()) {
+        notice = 'Open a project to quick-open its files';
+      } else {
         ensureFiles();
+        if (!files) notice = 'Indexing project…';
+        else if (files.length === 0) notice = 'This project has no files to index yet';
+        else items = rankFiles(query, files).slice(0, MAX_ROWS);
       }
-      items = files && mode === 'files' ? rank(query, files, (file) => file.rel).slice(0, MAX_ROWS) : [];
     } else {
       items = rank(query, getCommands(), (command) => command.label).slice(0, MAX_ROWS);
     }
@@ -128,7 +110,7 @@ export function createPalette({ getRootPath, getCommands, onOpenFile }) {
       return;
     }
     if (items.length === 0) {
-      list.replaceChildren(el('div', 'palette-empty', query ? 'No matches' : 'Nothing to show'));
+      list.replaceChildren(el('div', 'palette-empty', query ? 'No matching files' : 'Nothing to show'));
       return;
     }
 
@@ -217,11 +199,17 @@ export function createPalette({ getRootPath, getCommands, onOpenFile }) {
     else openMode(wanted);
   }
 
-  /** Forget the file index (project switched, or files changed on disk). */
+  /** Forget the index (project switched, or files changed on disk). */
   function invalidate() {
     filesToken += 1;
     files = null;
     filesRoot = null;
+    filesAt = 0;
+  }
+
+  /** Build the index in the background so the first Ctrl+P is instant. */
+  function warm() {
+    ensureFiles();
   }
 
   input.addEventListener('input', () => {
@@ -256,6 +244,10 @@ export function createPalette({ getRootPath, getCommands, onOpenFile }) {
     toggle,
     close,
     invalidate,
+    warm,
     isOpen: () => open,
+    get indexed() {
+      return files ? files.length : 0;
+    },
   };
 }
