@@ -501,6 +501,17 @@ body.theme-switching *::after {
   color: var(--green);
   opacity: 0.9;
 }
+/* Paper's accent is a dark green on a light page; at 16px the thin strokes
+   need full strength or the wordmark greys out. */
+[data-theme='paper'] .brand {
+  opacity: 1;
+}
+/* Ember reads warm — mint would be the only cool note in the header, so the
+   wordmark borrows its copper. */
+[data-theme='ember'] .brand {
+  color: var(--k);
+  opacity: 0.95;
+}
 .brand svg {
   display: block;
   height: 16px;
