@@ -29,6 +29,8 @@ Ordered, intentionally small steps — the IDE earns each feature.
 - [x] Window icons (`assets/icon.png` → `scripts/generate-icons.py`)
 - [ ] `tauri build` bundling
 
+Header wordmark pass across all four themes is documented in `docs/screenshots/`.
+
 ## 0.4 — power features
 
 - [x] Terminal panel (dockable: bottom island or resizable right sidebar,
