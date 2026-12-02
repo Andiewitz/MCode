@@ -1,4 +1,4 @@
-/* MCode — "Islands" shell.
+/* Moirai — "Islands" shell.
    The UI is a stack of rounded islands floating on a frame surface:
    window header, left rail, side/editor/bottom islands, status bar.
    Tokens come from the design reference (Main.dc.html): dark + light

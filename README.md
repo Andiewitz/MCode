@@ -1,4 +1,4 @@
-# MCode
+# Moirai
 
 A lightweight IDE built with Rust + Tauri (v2).
 
@@ -50,7 +50,7 @@ sh scripts/update-desktop-app.sh
 
 This builds `target/release/mcode` (or a debug build with
 `MCODE_PROFILE=debug sh scripts/update-desktop-app.sh`) and updates
-`~/.local/share/applications/mcode.desktop`. Quit and relaunch MCode after.
+`~/.local/share/applications/mcode.desktop`. Quit and relaunch Moirai after.
 
 ## Tests
 

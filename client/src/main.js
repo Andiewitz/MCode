@@ -1,4 +1,4 @@
-// MCode client entry: composes the islands shell — window header, left rail,
+// Moirai client entry: composes the islands shell — window header, left rail,
 // side views (files/search/git/run/plugins), the editor island, the bottom
 // island (terminal/problems/output), the status bar, and the theme system.
 // Panel behavior lives in the modules under ./; this file wires them together.

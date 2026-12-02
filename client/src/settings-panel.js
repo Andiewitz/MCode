@@ -494,7 +494,7 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
           { icon: infoIcon, title: 'About' },
           elSpan(
             'sheet-note',
-            'MCode is a desktop IDE built on Tauri, with Monaco for editing and xterm for the terminal.'
+            'Moirai is a desktop IDE built on Tauri, with Monaco for editing and xterm for the terminal.'
           ),
           row('Source', repoButton())
         )

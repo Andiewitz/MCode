@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MCode",
+  "productName": "Moirai",
   "version": "0.1.0",
   "identifier": "dev.mcode.ide",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "MCode",
+        "title": "Moirai",
         "width": 1280,
         "height": 800,
         "minWidth": 640,

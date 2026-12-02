@@ -38,7 +38,7 @@ export function createMenuPopover({ getVersion, onSettings, onWebSearch, onPalet
           popover.hide();
           onWebSearch?.();
         }),
-        elSpan('menu-note', `MCode ${version ? `v${version}` : ''}`.trim()),
+        elSpan('menu-note', `Moirai ${version ? `v${version}` : ''}`.trim()),
         menuRow('Reload UI', () => location.reload())
       );
     },
