@@ -134,12 +134,14 @@ Properties:
 | `client/src/tree.js` | Lazy file tree (lists a directory only when expanded) |
 | `client/src/terminal.js` | Multi-instance terminal manager (tabs, xterm, PTY lifecycle) |
 | `client/src/layout.js` | Resizable island layout + persisted sizes |
+| `client/src/file-index.js` | Quick-open index: `fs_walk` → sorted `{ name, path, rel }` list, cached for 5 s |
+| `client/src/palette.js` | Command palette UI (Ctrl+P files, Ctrl+Shift+P commands) |
 | `client/src/search.js` | Search IPC wrapper + match highlighting |
 | `client/src/git.js` | Git status/commit IPC wrappers |
 | `client/src/project-switch.js` | Project-switch ordering (terminals restart before tree rebuild) |
 | `client/src/ipc.js` | Thin `window.__TAURI__` wrapper |
 | `features/editor-core` | Buffer/text primitives (Rust) |
-| `features/file-explorer` | Directory listing, text IO, regex search (Rust) |
+| `features/file-explorer` | Directory listing, text IO, gitignore-aware project walk, regex search (Rust) |
 | `features/git-panel` | Git status, remote, commit via git CLI (Rust) |
 | `redesign-islands/` | Design mockup — reference only, not shipped |
 | `tests/` | Smoke + cross-cutting tests |
@@ -152,8 +154,13 @@ Commands (request/response):
 | --- | --- |
 | `fs_default_root` | Directory the app was launched from |
 | `fs_list_dir` | Immediate children, dirs first |
+| `fs_walk` | Flat project file list for quick-open, ignoring gitignored paths (default cap 6,000) |
 | `fs_read_text_file` | Read UTF-8 file, capped at 5 MiB |
 | `fs_write_text_file` | Save a buffer |
+| `fs_create_file` / `fs_create_dir` / `fs_rename` | Explorer file operations |
+| `fs_delete` | Move a path to the OS trash (not a permanent delete) |
+| `open_url` | Open an http(s) URL in the system browser |
+| `window_minimize` / `window_toggle_maximize` / `window_close` | Custom title-bar controls |
 | `fs_search` | Substring/word/regex search, capped at 500 hits |
 | `app_version` | Version string |
 | `git_status` | Branch, remote, change list |
@@ -169,6 +176,39 @@ Events (backend → frontend streams):
 | --- | --- |
 | `terminal://data/{id}` | Output chunk for one terminal session |
 | `terminal://exit` | `{ id, code }` when a shell exits |
+
+### 2.3.1 The project walk (`fs_walk` / `fs_search`)
+
+Quick-open and search-in-files both need "every file in this project that
+matters". MCode does not keep its own ignore parser: it asks git, which is
+already a dependency for the git panel.
+
+```
+git -C <root> ls-files -z --cached --others --exclude-standard
+   --cached           tracked files (kept even if a rule would ignore them)
+   --others           untracked files that are not ignored
+   --exclude-standard .gitignore + .git/info/exclude + core.excludesFile
+```
+
+The result is the project's own definition of source: generated output,
+`target/`, `node_modules/`, build caches and local `.env`-style files are
+excluded because the project says so, not because MCode guessed a name.
+
+- Paths come back NUL-separated, so filenames with newlines survive.
+  `--cached` still lists files deleted from the worktree; those are dropped
+  with `path.is_file()`.
+- The list is capped per caller (`MAX_WALK_FILES = 6_000` for quick-open,
+  `MAX_SEARCH_FILES = 20_000` for search).
+- No usable repo (or no `git` binary) falls back to `fs_walk_files`, a
+  depth-first walk that skips hidden directories and a small
+  build/dependency skip-list (`target`, `node_modules`, `dist`, …), because
+  outside a repo there are no ignore rules to read.
+- Search then applies its own guards: file size (`MAX_SEARCH_FILE_BYTES =
+  1 MiB`), binary detection (a NUL byte in the first 8 KiB), UTF-8 validity,
+  and per-line matching.
+
+Both features share this one walk, so "show me files" and "search files"
+can never disagree about what the project contains.
 
 ### 2.4 Where state lives
 
@@ -211,8 +251,19 @@ Ctrl-S
 ```
 query submit
   → invoke('fs_search', { root, query, ... })
-  → backend walks directories, returns up to 500 hits
+  → backend asks git for the project's file list (see 2.3.1)
+  → each file is size/binary/UTF-8 checked and matched per line
+  → backend returns up to 500 hits
   → frontend renders grouped results
+```
+
+**Quick-open**
+
+```
+Ctrl-P
+  → file-index.js invokes 'fs_walk' (cached; rebuilt after 5 s of staleness)
+  → paths mapped to { name, path, rel }, deduped, sorted shallow-first
+  → palette ranks matches and opens the chosen path
 ```
 
 **Git**
@@ -261,7 +312,8 @@ Solid foundations:
 
 Scaffolding that will not scale:
 
-- `main.js` is ~1,500 lines and owns too many unrelated concerns.
+- `main.js` is ~450 lines but still owns app-wide concerns (popovers, panels,
+  status bar, search, git, run presets) with no store between them.
 - State is scattered across modules and `localStorage`.
 - IPC payloads are ad-hoc objects with no shared contract.
 - Search is one blocking call returning a capped array — no streaming, no cancel.
@@ -465,19 +517,24 @@ but load only the workers you need and avoid opening files larger than the
 
 ### 4.2 Project model and file tree
 
-**Today:** lazy `fs_list_dir` per expanded directory; no watcher.
+**Today:** lazy `fs_list_dir` per expanded directory; no watcher; ignored
+entries are still listed (only the walk behind search and quick-open
+filters them).
 
 **Target:**
 
 - Keep the lazy tree.
 - Add a watcher (see 3.6) and update nodes in place.
-- Respect ignore rules (`.gitignore`, plus IDE defaults) in the backend.
+- Mark ignored entries (`.gitignore` plus IDE defaults) in the backend and
+  dim them in the tree; hide them behind an "ignored" toggle instead of
+  dropping them, so generated output stays reachable but out of the way.
 - Add file operations (create, rename, delete) as commands with confirmation.
 - Never build a full recursive tree in memory.
 
 ### 4.3 Search
 
-**Today:** synchronous walk in a Tauri command, capped at 500 hits.
+**Today:** one synchronous, gitignore-aware walk per query, capped at 500
+hits.
 
 **Target:**
 

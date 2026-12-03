@@ -38,8 +38,15 @@ Header wordmark pass across all four themes is documented in `docs/screenshots/`
       terminal instances with tabs, shells restart in the project root on
       project switch)
 - [x] Search across files (`fs_search` IPC: substring / whole-word / regex)
+- [x] Ignore-aware indexing: quick-open (`fs_walk`) and search (`fs_search`)
+      share one walk that asks `git ls-files --cached --others
+      --exclude-standard`, so `.gitignore` and `.git/info/exclude` decide what
+      is indexed and generated output stops showing up; outside a git repo it
+      falls back to a depth-first walk with a small build/dependency skip-list
+- [ ] File tree follows the same ignore rules (dimmed ignored rows + toggle)
 - [x] Git panel (`git-panel` crate: `git_status` / `git_commit` over the
       git CLI; branch chip, remote chip, change list with status colors,
       commit from the side panel)
 - [x] Problems panel (Monaco markers, click to jump)
 - [x] Command palette (`Ctrl+P` files, `Ctrl+Shift+P` commands)
+- [x] Header search button opens the search panel and focuses the input

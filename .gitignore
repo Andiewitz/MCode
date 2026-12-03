@@ -19,3 +19,7 @@ dist/
 Thumbs.db
 *.log
 coverage/
+
+# Agent / tooling state
+.freebuff/
+.cloud-attachments/
