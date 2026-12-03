@@ -153,7 +153,7 @@ Commands (request/response):
 | Command | Purpose |
 | --- | --- |
 | `fs_default_root` | Directory the app was launched from |
-| `fs_list_dir` | Immediate children, dirs first |
+| `fs_list_dir` | Immediate children, dirs first, each marked `ignored` when the project's git ignore rules match it |
 | `fs_walk` | Flat project file list for quick-open, ignoring gitignored paths (default cap 6,000) |
 | `fs_read_text_file` | Read UTF-8 file, capped at 5 MiB |
 | `fs_write_text_file` | Save a buffer |
@@ -161,10 +161,12 @@ Commands (request/response):
 | `fs_delete` | Move a path to the OS trash (not a permanent delete) |
 | `open_url` | Open an http(s) URL in the system browser |
 | `window_minimize` / `window_toggle_maximize` / `window_close` | Custom title-bar controls |
-| `fs_search` | Substring/word/regex search, capped at 500 hits |
+| `fs_search` | Substring/word/regex search; returns `{ hits, truncated }` (capped at 500) |
 | `app_version` | Version string |
 | `git_status` | Branch, remote, change list |
-| `git_commit` | Stage everything + commit |
+| `git_commit` | Commit the index, or stage everything first when nothing is staged |
+| `git_stage` / `git_unstage` | Move paths in and out of the index without touching the worktree |
+| `git_diff` | Unified diff for one path, from the index or the worktree (untracked files render as all-added) |
 | `terminal_create` | Spawn a shell in a PTY, returns session id |
 | `terminal_write` | Send input bytes |
 | `terminal_resize` | Resize the PTY |
@@ -214,8 +216,9 @@ can never disagree about what the project contains.
 
 | State | Owner | Persistence |
 | --- | --- | --- |
-| Open tabs, dirty flags, cursor positions | `editor.js` (Monaco models + tab array) | None yet (session restore is a TODO) |
+| Open tabs, dirty flags, cursor positions | `editor.js` (Monaco models + tab array) | Tabs + active file per project in `localStorage` (`mcode.session`), restored on launch and project switch |
 | File tree expansion | `tree.js` DOM | None |
+| Explorer ignore filter (dim vs hide) | `tree.js` | `localStorage` (`mcode.tree`) |
 | Terminal sessions | `terminal.js` + Rust `TerminalState` | None (expected) |
 | Theme, editor prefs, shell layout | `main.js` | `localStorage` (`mcode.*`) |
 | Recent projects / current project | `main.js` | `localStorage` |
@@ -244,6 +247,15 @@ Ctrl-S
   → editor reads active model text
   → invoke('fs_write_text_file', { path, contents })
   → dirty flag cleared, status bar updated
+```
+
+**File operations**
+
+```
+context menu / header buttons
+  → inline name field (create, rename) or a confirmation (delete)
+  → invoke('fs_create_file' | 'fs_create_dir' | 'fs_rename' | 'fs_delete')
+  → tree remount, quick-open index invalidated
 ```
 
 **Search**
@@ -293,9 +305,12 @@ commit
 ```
 pick project
   → validate with fs_list_dir
+  → save this project's open tabs (mcode.session)
+  → editor.closeAll()            ← asks before dropping unsaved buffers
   → rootPath updated + persisted
   → terminal.resetAll(newRoot)   ← shells restarted first
   → mountFileTree(newRoot)
+  → restore that project's tabs (missing files skipped)
   → git status refreshed
 ```
 
@@ -314,6 +329,8 @@ Scaffolding that will not scale:
 
 - `main.js` is ~450 lines but still owns app-wide concerns (popovers, panels,
   status bar, search, git, run presets) with no store between them.
+- Session restore covers open tabs only: cursor, scroll and folded regions are
+  not restored yet.
 - State is scattered across modules and `localStorage`.
 - IPC payloads are ad-hoc objects with no shared contract.
 - Search is one blocking call returning a capped array — no streaming, no cancel.
@@ -517,9 +534,10 @@ but load only the workers you need and avoid opening files larger than the
 
 ### 4.2 Project model and file tree
 
-**Today:** lazy `fs_list_dir` per expanded directory; no watcher; ignored
-entries are still listed (only the walk behind search and quick-open
-filters them).
+**Today:** lazy `fs_list_dir` per expanded directory, with each listing marked
+against the project's ignore rules (dimmed rows, plus a header toggle that
+hides them); create/rename/delete from the context menu, where delete goes to
+the OS trash; no watcher, so external changes need the refresh button.
 
 **Target:**
 
@@ -533,8 +551,9 @@ filters them).
 
 ### 4.3 Search
 
-**Today:** one synchronous, gitignore-aware walk per query, capped at 500
-hits.
+**Today:** one synchronous, gitignore-aware walk per query, capped at 500 hits
+with an explicit "truncated" notice, and optionally scoped to a folder picked
+from the explorer.
 
 **Target:**
 
@@ -542,12 +561,13 @@ hits.
 - Cancellation when the query changes or the panel closes.
 - Prefer `ripgrep` (the crate or the binary) over a hand-written walker.
 - Respect ignore rules and binary detection.
-- Cap per-file and total results; show "results truncated".
 - Keep the query debounced (200–300 ms).
+- Add replace-in-files on top of the same walk.
 
 ### 4.4 Git
 
-**Today:** `git status --porcelain` and `git commit` via the CLI.
+**Today:** `git status --porcelain` (with staged flags), per-path stage and
+unstage, unified diffs, and a commit that uses the index — all via the CLI.
 
 **Target:**
 

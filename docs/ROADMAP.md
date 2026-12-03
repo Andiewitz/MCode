@@ -43,10 +43,32 @@ Header wordmark pass across all four themes is documented in `docs/screenshots/`
       --exclude-standard`, so `.gitignore` and `.git/info/exclude` decide what
       is indexed and generated output stops showing up; outside a git repo it
       falls back to a depth-first walk with a small build/dependency skip-list
-- [ ] File tree follows the same ignore rules (dimmed ignored rows + toggle)
+- [x] File tree follows the same ignore rules (dimmed ignored rows + toggle)
+- [x] Explorer file operations: inline create/rename, delete to the OS trash,
+      right-click menu (`fs_create_*`, `fs_rename`, `fs_delete`)
+- [x] Per-project session restore: open tabs and the active file come back on
+      launch and project switch; tabs no longer leak across projects
+- [x] Git panel: stage/unstage per file, unified diff in a read-only tab, and a
+      commit that uses the index instead of always staging everything
+- [x] Search: reports when the result cap hid matches, and "Search in Folder"
+      scopes a query to one directory from the explorer
 - [x] Git panel (`git-panel` crate: `git_status` / `git_commit` over the
       git CLI; branch chip, remote chip, change list with status colors,
       commit from the side panel)
 - [x] Problems panel (Monaco markers, click to jump)
 - [x] Command palette (`Ctrl+P` files, `Ctrl+Shift+P` commands)
 - [x] Header search button opens the search panel and focuses the input
+
+## 0.5 — next
+
+Not started. Ordered by how much each closes the gap to a real IDE.
+
+- [ ] LSP bridge (JSON-RPC over stdio): diagnostics, completion, hover,
+      definition; start with TypeScript/JavaScript
+- [ ] Filesystem watcher (`notify` + debounce) so the tree, index and git panel
+      update without a focus change or the refresh button
+- [ ] Streaming search with cancellation, then replace-in-files
+- [ ] Strict CSP in `tauri.conf.json` (currently `null`) and path scoping for
+      every `fs_*` command
+- [ ] Cursor/scroll restoration on top of the tab session
+- [ ] Move the PTY code out of `src-tauri` into `features/terminal`

@@ -22,19 +22,21 @@ quick-open, search, and the explorer — is driven by one ignore-aware file walk
 that asks git what belongs to the project, instead of guessing at directory
 names.
 
-It is an alpha (v0.2.0), Linux-first, and about 7k lines of Rust plus vanilla
-JavaScript. That smallness is the point: it is a place to try IDE ideas without
-shipping a browser with them.
+It is an alpha (v0.2.0), Linux-first, and roughly 1,500 lines of Rust behind
+5,000 lines of vanilla JavaScript. That smallness is the point: it is a place
+to try IDE ideas without shipping a browser with them.
 
 ## Features
 
 | | |
 | --- | --- |
 | **Editor** | Monaco with a per-file model, pill tabs, dirty markers, gutter marks against the last save, `Ctrl+S`, and jump-to-location from search or problems |
-| **Project model** | Lazy file tree, plus a flat index shared by quick-open and search |
+| **Project model** | Lazy file tree, plus a flat index shared by quick-open and search; gitignored entries are dimmed and can be hidden |
+| **File operations** | Right-click menu: new file/folder, rename (`F2`), copy path, open in terminal, and delete to the OS trash |
 | **Quick-open** | `Ctrl+P` over the git-backed index, fuzzy ranking that prefers basename hits and only matches path segments when the query contains `/` |
-| **Search in files** | Substring, whole word, or regex; grouped per file, busiest first, with match highlighting and recent queries |
-| **Git** | Branch/remote chips, change list, and commit — over the `git` CLI, no libgit2 |
+| **Search in files** | Substring, whole word, or regex; grouped per file, busiest first, with match highlighting, recent queries, folder scoping, and an explicit notice when the result cap hid matches |
+| **Git** | Branch/remote chips, change list with per-file stage/unstage, unified diffs in read-only tabs, and commit — over the `git` CLI, no libgit2 |
+| **Sessions** | Each project remembers its open tabs and active file; switching projects saves one workspace and restores the other |
 | **Terminal** | Real PTYs via `portable-pty`, multiple sessions, dockable bottom or right; process-group cleanup so no orphan shells survive |
 | **Problems** | Monaco markers aggregated, sorted by severity, click to jump |
 | **Palette** | `Ctrl+Shift+P` runs the app's own commands |
@@ -122,6 +124,8 @@ For installers and bundles locally, install the Tauri CLI once
 | `` Ctrl+` `` | Toggle the terminal panel |
 | `Ctrl+S` | Save the active buffer |
 | `F2` (tree) | Rename the selected entry |
+| Right-click (tree) | File operations and "Search in Folder" |
+| Click a git change | Open its unified diff (double-click opens the file) |
 
 ## Project layout
 
@@ -153,11 +157,13 @@ frontend compiles in).
 ## Status and next steps
 
 Shipped: editor, explorer, quick-open, search, git, terminal, problems, palette,
-themes, and the ignore-aware index.
+themes, the ignore-aware index, gitignored-aware tree with file operations,
+per-project session restore, git stage/unstage with diffs, and scoped search.
 
 Open, in rough order: a real LSP bridge (the difference between an editor and an
-IDE), a filesystem watcher so panels update without a focus change, stage/unstage
-with a diff view, session restore, and a stricter CSP.
+IDE), a filesystem watcher so panels update without a focus change, streaming
+search with replace-in-files, a stricter CSP with path scoping, and restoring
+cursor position on top of the tab session.
 
 ## License
 
