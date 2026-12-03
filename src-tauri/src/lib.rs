@@ -80,7 +80,9 @@ fn fs_list_dir(path: String) -> Result<Vec<DirEntry>, String> {
 /// Flat project file list for quick-open, following the project's .gitignore.
 #[tauri::command]
 fn fs_walk(root: String, max: Option<usize>) -> Result<Vec<WalkEntry>, String> {
-    let max = max.unwrap_or(file_explorer::MAX_WALK_FILES).clamp(1, 50_000);
+    let max = max
+        .unwrap_or(file_explorer::MAX_WALK_FILES)
+        .clamp(1, 50_000);
     Ok(file_explorer::walk_files(&root, max)
         .into_iter()
         .map(|path| WalkEntry {
@@ -154,15 +156,24 @@ fn app_version() -> String {
 fn open_url(url: String) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
-        std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
+        std::process::Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
     }
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+        std::process::Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
     }
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new("cmd").args(["/C", "start", "", &url]).spawn().map_err(|e| e.to_string())?;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -280,7 +291,13 @@ fn terminal_create(
                         let code = status.exit_code() as i32;
                         guard.remove(&id);
                         drop(guard);
-                        let _ = app_for_exit.emit("terminal://exit", TermExit { id, code: Some(code) });
+                        let _ = app_for_exit.emit(
+                            "terminal://exit",
+                            TermExit {
+                                id,
+                                code: Some(code),
+                            },
+                        );
                         break;
                     }
                     Ok(None) => {}

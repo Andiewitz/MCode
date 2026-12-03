@@ -182,10 +182,8 @@ mod tests {
 
     impl TempRepo {
         fn new(label: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!(
-                "mcode-git-panel-{}-{label}",
-                std::process::id()
-            ));
+            let dir = std::env::temp_dir()
+                .join(format!("mcode-git-panel-{}-{label}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).expect("create temp repo");
             let repo = Self(dir);
@@ -241,7 +239,12 @@ mod tests {
     #[test]
     fn status_prefers_origin_and_falls_back_to_first_remote() {
         let repo = TempRepo::new("remote");
-        repo.git(&["remote", "add", "upstream", "https://example.com/upstream.git"]);
+        repo.git(&[
+            "remote",
+            "add",
+            "upstream",
+            "https://example.com/upstream.git",
+        ]);
         repo.git(&["remote", "add", "origin", "https://example.com/origin.git"]);
 
         let with_origin = status(Some(repo.path())).unwrap();
@@ -278,7 +281,10 @@ mod tests {
         repo.write("note.txt", "hello\n");
 
         let summary = commit(Some(repo.path()), "  initial commit  ").unwrap();
-        assert!(summary.contains("initial commit"), "unexpected summary: {summary}");
+        assert!(
+            summary.contains("initial commit"),
+            "unexpected summary: {summary}"
+        );
 
         let status = status(Some(repo.path())).unwrap();
         assert!(status.changes.is_empty());
@@ -297,10 +303,8 @@ mod tests {
 
     #[test]
     fn status_errors_outside_a_repository() {
-        let dir = std::env::temp_dir().join(format!(
-            "mcode-git-panel-{}-norepo",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("mcode-git-panel-{}-norepo", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 

@@ -60,7 +60,10 @@ pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, FsError> {
         let Ok(item) = item else {
             continue;
         };
-        let Ok(meta) = item.metadata().or_else(|_| fs::symlink_metadata(item.path())) else {
+        let Ok(meta) = item
+            .metadata()
+            .or_else(|_| fs::symlink_metadata(item.path()))
+        else {
             continue;
         };
         entries.push(DirEntry {
@@ -90,8 +93,7 @@ pub fn read_text_file(path: &str) -> Result<String, FsError> {
         });
     }
     let bytes = fs::read(path)?;
-    String::from_utf8(bytes)
-        .map_err(|_| FsError::NotUtf8(path.to_string_lossy().into_owned()))
+    String::from_utf8(bytes).map_err(|_| FsError::NotUtf8(path.to_string_lossy().into_owned()))
 }
 
 /// Overwrite `path` with `contents` (existing file only — no mkdirs).
@@ -115,8 +117,20 @@ pub const MAX_SEARCH_FILE_BYTES: u64 = 1024 * 1024;
 pub const MAX_SEARCH_FILES: usize = 20_000;
 /// Directories that never contain source worth searching.
 const SKIP_DIRS: &[&str] = &[
-    ".git", ".hg", ".svn", "node_modules", "target", "dist", "build", "out",
-    "vendor", ".venv", "venv", "__pycache__", ".next", ".cache",
+    ".git",
+    ".hg",
+    ".svn",
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    "out",
+    "vendor",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".next",
+    ".cache",
 ];
 const MAX_LINE_CHARS: usize = 400;
 
@@ -150,20 +164,32 @@ fn compile_matcher(
         } else {
             query.to_ascii_lowercase()
         };
-        Ok(Matcher::LiteralWord { needle, case_sensitive })
+        Ok(Matcher::LiteralWord {
+            needle,
+            case_sensitive,
+        })
     } else {
         let needle = if case_sensitive {
             query.to_string()
         } else {
             query.to_ascii_lowercase()
         };
-        Ok(Matcher::Literal { needle, case_sensitive })
+        Ok(Matcher::Literal {
+            needle,
+            case_sensitive,
+        })
     }
 }
 
 enum Matcher {
-    Literal { needle: String, case_sensitive: bool },
-    LiteralWord { needle: String, case_sensitive: bool },
+    Literal {
+        needle: String,
+        case_sensitive: bool,
+    },
+    LiteralWord {
+        needle: String,
+        case_sensitive: bool,
+    },
     Regex(regex::Regex),
 }
 
@@ -175,7 +201,10 @@ impl Matcher {
     /// First match in `line`; returns the 1-based character column.
     fn find(&self, line: &str) -> Option<u32> {
         match self {
-            Matcher::Literal { needle, case_sensitive } => {
+            Matcher::Literal {
+                needle,
+                case_sensitive,
+            } => {
                 let byte_index = if *case_sensitive {
                     line.find(needle)
                 } else {
@@ -183,11 +212,16 @@ impl Matcher {
                 }?;
                 Some(char_column(line, byte_index))
             }
-            Matcher::LiteralWord { needle, case_sensitive } => {
+            Matcher::LiteralWord {
+                needle,
+                case_sensitive,
+            } => {
                 let bytes = line.as_bytes();
                 let mut from = 0;
                 while let Some(rel) = if *case_sensitive {
-                    bytes[from..].windows(needle.len()).position(|w| w == needle.as_bytes())
+                    bytes[from..]
+                        .windows(needle.len())
+                        .position(|w| w == needle.as_bytes())
                 } else {
                     find_ascii_ci(&bytes[from..], needle.as_bytes())
                 } {
@@ -231,7 +265,10 @@ fn find_ascii_ci(hay: &[u8], needle: &[u8]) -> Option<usize> {
 
 /// 1-based column for a byte offset, counting chars (Monaco-style columns).
 fn char_column(line: &str, byte_index: usize) -> u32 {
-    line.get(..byte_index).map(|s| s.chars().count() as u32).unwrap_or(1) + 1
+    line.get(..byte_index)
+        .map(|s| s.chars().count() as u32)
+        .unwrap_or(1)
+        + 1
 }
 
 /// One file surfaced by `walk_files` (quick-open's flat index).
@@ -260,7 +297,13 @@ fn git_files(root: &str, max: usize) -> Option<Vec<PathBuf>> {
     let output = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ])
         .stdin(Stdio::null())
         .output()
         .ok()?;
@@ -296,7 +339,9 @@ fn fs_walk_files(root: &str, max: usize) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut stack = vec![PathBuf::from(root)];
     while let Some(dir) = stack.pop() {
-        let Ok(items) = fs::read_dir(&dir) else { continue };
+        let Ok(items) = fs::read_dir(&dir) else {
+            continue;
+        };
         for item in items.flatten() {
             let Ok(meta) = item.metadata() else { continue };
             if meta.is_dir() {
@@ -352,7 +397,9 @@ fn search_file(path: &Path, matcher: &Matcher, hits: &mut Vec<SearchHit>, limit:
     if bytes[..bytes.len().min(8192)].contains(&0) {
         return;
     }
-    let Ok(text) = String::from_utf8(bytes) else { return };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return;
+    };
     let path_str = path.to_string_lossy().into_owned();
     for (index, line) in text.lines().enumerate() {
         if hits.len() >= limit {
@@ -378,10 +425,7 @@ fn search_file(path: &Path, matcher: &Matcher, hits: &mut Vec<SearchHit>, limit:
 /// Create an empty file at `path` (fails if it already exists).
 pub fn create_file(path: &str) -> Result<(), FsError> {
     use std::fs::OpenOptions;
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)?;
+    OpenOptions::new().write(true).create_new(true).open(path)?;
     Ok(())
 }
 
@@ -487,8 +531,22 @@ mod tests {
         assert!(list_dir(&dir.join("nope-dir")).is_err());
     }
 
-    fn hits(dir: &TempDir, query: &str, case_sensitive: bool, whole_word: bool, use_regex: bool) -> Vec<SearchHit> {
-        search_dir(dir.path(), query, case_sensitive, whole_word, use_regex, 100).unwrap()
+    fn hits(
+        dir: &TempDir,
+        query: &str,
+        case_sensitive: bool,
+        whole_word: bool,
+        use_regex: bool,
+    ) -> Vec<SearchHit> {
+        search_dir(
+            dir.path(),
+            query,
+            case_sensitive,
+            whole_word,
+            use_regex,
+            100,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -584,7 +642,10 @@ mod tests {
             })
             .collect();
         assert!(rel.contains(&"src/main.rs".to_string()), "{rel:?}");
-        assert!(!rel.iter().any(|path| path.starts_with("generated")), "{rel:?}");
+        assert!(
+            !rel.iter().any(|path| path.starts_with("generated")),
+            "{rel:?}"
+        );
         assert!(!rel.iter().any(|path| path.ends_with(".log")), "{rel:?}");
     }
 
