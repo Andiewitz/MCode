@@ -4,7 +4,7 @@
 //! processes, and any feature crates wired in from `features/`.
 //! The client (`client/`) talks to this code through Tauri IPC (`invoke`).
 
-use file_explorer::{DirEntry, SearchHit, WalkEntry};
+use file_explorer::{DirEntry, WalkEntry};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -52,6 +52,9 @@ pub fn run() {
             app_version,
             git_status,
             git_commit,
+            git_stage,
+            git_unstage,
+            git_diff,
             terminal_create,
             terminal_write,
             terminal_resize,
@@ -185,8 +188,8 @@ fn fs_search(
     whole_word: Option<bool>,
     use_regex: Option<bool>,
     limit: Option<usize>,
-) -> Result<Vec<SearchHit>, String> {
-    file_explorer::search_dir(
+) -> Result<file_explorer::SearchResults, String> {
+    file_explorer::search_dir_capped(
         &root,
         &query,
         case_sensitive.unwrap_or(false),
@@ -202,10 +205,26 @@ fn git_status(root: Option<String>) -> Result<git_panel::GitStatus, String> {
     git_panel::status(root.as_deref()).map_err(|err| err.to_string())
 }
 
-/// Stage everything and commit with `message` (git CLI under the hood).
+/// Commit the index, or everything when nothing is staged.
 #[tauri::command]
 fn git_commit(root: Option<String>, message: String) -> Result<String, String> {
     git_panel::commit(root.as_deref(), &message).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn git_stage(root: Option<String>, paths: Vec<String>) -> Result<(), String> {
+    git_panel::stage(root.as_deref(), &paths).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn git_unstage(root: Option<String>, paths: Vec<String>) -> Result<(), String> {
+    git_panel::unstage(root.as_deref(), &paths).map_err(|err| err.to_string())
+}
+
+/// Unified diff for one path, from the index or the worktree.
+#[tauri::command]
+fn git_diff(root: Option<String>, path: String, staged: Option<bool>) -> Result<String, String> {
+    git_panel::diff(root.as_deref(), &path, staged.unwrap_or(false)).map_err(|err| err.to_string())
 }
 
 #[tauri::command]

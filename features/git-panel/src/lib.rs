@@ -16,6 +16,9 @@ pub struct GitChange {
     pub code: String,
     /// Path relative to the repository root.
     pub path: String,
+    /// True when the change is already in the index (staged), so the panel can
+    /// show it as checked and offer "unstage" instead of "stage".
+    pub staged: bool,
 }
 
 /// Branch, remote, and working-tree changes for a repository.
@@ -142,7 +145,11 @@ pub fn status(root: Option<&str>) -> Result<GitStatus, GitError> {
         if let Some(rename) = path.rsplit_once(" -> ") {
             path = rename.1.to_string();
         }
-        changes.push(GitChange { code, path });
+        // Column 1 is the index, column 2 the worktree; `?` means untracked,
+        // which is never staged.
+        let index = raw.as_bytes().first().copied().unwrap_or(b' ') as char;
+        let staged = index != ' ' && index != '?';
+        changes.push(GitChange { code, path, staged });
     }
     if branch.is_empty() {
         branch = "(no branch)".to_string();
@@ -154,14 +161,108 @@ pub fn status(root: Option<&str>) -> Result<GitStatus, GitError> {
     })
 }
 
-/// Stage everything and commit with `message` (git CLI under the hood).
+/// Whether the index differs from HEAD (i.e. anything is staged).
+fn has_staged(root: &str) -> Result<bool, GitError> {
+    let output = Command::new("git")
+        .args(["diff", "--cached", "--quiet"])
+        .current_dir(root)
+        .output()?;
+    // `--quiet` exits 1 when there are staged changes, 0 when there are none.
+    Ok(!output.status.success())
+}
+
+/// Add the given repository-relative paths to the index.
+pub fn stage(root: Option<&str>, paths: &[String]) -> Result<(), GitError> {
+    let paths: Vec<&str> = paths
+        .iter()
+        .map(String::as_str)
+        .filter(|path| !path.is_empty())
+        .collect();
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let root = resolve_root(root)?;
+    let mut args = vec!["add", "--"];
+    args.extend(paths);
+    run_git(&root, &args)?;
+    Ok(())
+}
+
+/// Remove the given paths from the index, keeping their worktree contents.
+pub fn unstage(root: Option<&str>, paths: &[String]) -> Result<(), GitError> {
+    let paths: Vec<&str> = paths
+        .iter()
+        .map(String::as_str)
+        .filter(|path| !path.is_empty())
+        .collect();
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let root = resolve_root(root)?;
+    let mut args = vec!["reset", "-q", "--"];
+    args.extend(paths);
+    run_git(&root, &args)?;
+    Ok(())
+}
+
+/// Unified diff for one path, staged or unstaged.
+///
+/// Untracked files have no index entry, so they are rendered as an all-added
+/// diff instead of returning nothing.
+pub fn diff(root: Option<&str>, path: &str, staged: bool) -> Result<String, GitError> {
+    let root = resolve_root(root)?;
+    let mut cmd = Command::new("git");
+    cmd.arg("diff").arg("--no-color");
+    if staged {
+        cmd.arg("--cached");
+    }
+    cmd.arg("--").arg(path).current_dir(&root);
+
+    let output = cmd.output()?;
+    if !output.status.success() {
+        return Err(GitError::Command {
+            args: format!("diff {path}"),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        });
+    }
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    if !text.trim().is_empty() {
+        return Ok(text);
+    }
+
+    let untracked = status(Some(&root))
+        .map(|status| {
+            status
+                .changes
+                .iter()
+                .any(|change| change.path == path && change.code == "?")
+        })
+        .unwrap_or(false);
+    if !untracked {
+        let scope = if staged { "staged " } else { "" };
+        return Ok(format!("No {scope}changes for {path}\n"));
+    }
+    let body = std::fs::read_to_string(std::path::Path::new(&root).join(path)).unwrap_or_default();
+    let mut out = format!("--- /dev/null\n+++ b/{path}\n");
+    for line in body.lines() {
+        out.push('+');
+        out.push_str(line);
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+/// Commit what is staged; falls back to staging everything when the index is
+/// empty, so the panel's single button always does something sensible.
 pub fn commit(root: Option<&str>, message: &str) -> Result<String, GitError> {
     let message = message.trim();
     if message.is_empty() {
         return Err(GitError::EmptyMessage);
     }
     let root = resolve_root(root)?;
-    run_git(&root, &["add", "-A"])?;
+    if !has_staged(&root)? {
+        run_git(&root, &["add", "-A"])?;
+    }
     let out = run_git(&root, &["commit", "-m", message])?;
     Ok(out
         .lines()
@@ -290,6 +391,67 @@ mod tests {
         assert!(status.changes.is_empty());
         let log = repo.git(&["log", "-1", "--pretty=%s"]);
         assert_eq!(log.trim(), "initial commit");
+    }
+
+    #[test]
+    fn status_reports_whether_a_change_is_staged() {
+        let repo = TempRepo::new("staged-flag");
+        repo.write("a.txt", "a\n");
+        repo.git(&["add", "a.txt"]);
+        repo.write("b.txt", "b\n");
+
+        let changes = status(Some(repo.path())).unwrap().changes;
+        let staged = |path: &str| {
+            changes
+                .iter()
+                .find(|change| change.path == path)
+                .map(|change| change.staged)
+        };
+        assert_eq!(staged("a.txt"), Some(true));
+        assert_eq!(staged("b.txt"), Some(false));
+    }
+
+    #[test]
+    fn stage_and_unstage_move_a_path_in_and_out_of_the_index() {
+        let repo = TempRepo::new("stage");
+        repo.write("a.txt", "a\n");
+
+        stage(Some(repo.path()), &["a.txt".to_string()]).unwrap();
+        let after_stage = status(Some(repo.path())).unwrap().changes;
+        assert_eq!(after_stage[0].code, "A");
+        assert!(after_stage[0].staged);
+
+        unstage(Some(repo.path()), &["a.txt".to_string()]).unwrap();
+        let after_unstage = status(Some(repo.path())).unwrap().changes;
+        assert_eq!(after_unstage[0].code, "?");
+        assert!(!after_unstage[0].staged);
+    }
+
+    #[test]
+    fn diff_shows_modified_lines_and_untracked_files() {
+        let repo = TempRepo::new("diff");
+        repo.write("tracked.txt", "one\n");
+        repo.git(&["add", "-A"]);
+        repo.git(&["commit", "-q", "-m", "seed"]);
+        repo.write("tracked.txt", "one\ntwo\n");
+        repo.write("fresh.txt", "hello\n");
+
+        let modified = diff(Some(repo.path()), "tracked.txt", false).unwrap();
+        assert!(modified.contains("+two"), "unexpected diff: {modified}");
+
+        let untracked = diff(Some(repo.path()), "fresh.txt", false).unwrap();
+        assert!(untracked.contains("+hello"), "unexpected diff: {untracked}");
+        assert!(
+            untracked.starts_with("--- /dev/null"),
+            "unexpected diff: {untracked}"
+        );
+    }
+
+    #[test]
+    fn stage_ignores_empty_path_lists() {
+        let repo = TempRepo::new("stage-empty");
+        stage(Some(repo.path()), &[]).unwrap();
+        unstage(Some(repo.path()), &[]).unwrap();
     }
 
     #[test]

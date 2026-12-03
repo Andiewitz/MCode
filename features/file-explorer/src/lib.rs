@@ -6,6 +6,7 @@
 //! tauri commands by `src-tauri`.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,6 +22,10 @@ pub struct DirEntry {
     pub path: String,
     pub is_dir: bool,
     pub size: u64,
+    /// Matched by the project's git ignore rules (`.gitignore`,
+    /// `.git/info/exclude`, `core.excludesFile`). Always false outside a
+    /// repository, where there are no rules to read.
+    pub ignored: bool,
 }
 
 #[derive(Debug)]
@@ -71,6 +76,7 @@ pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, FsError> {
             path: item.path().to_string_lossy().into_owned(),
             is_dir: meta.is_dir(),
             size: meta.len(),
+            ignored: false,
         });
     }
 
@@ -79,7 +85,83 @@ pub fn list_dir(path: &str) -> Result<Vec<DirEntry>, FsError> {
             .cmp(&a.is_dir)
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
+    mark_ignored(path, &mut entries);
     Ok(entries)
+}
+
+/// Flag the entries git would ignore, in one git call per listing.
+///
+/// The ignore language is subtle (negations, nested files, tracked-file
+/// exceptions); rather than reimplement it, hand the whole listing to
+/// `git check-ignore` and take its answer. Failures leave everything
+/// unignored, which is the safe direction: a file shows up rather than
+/// silently disappearing from the explorer.
+fn mark_ignored(dir: &str, entries: &mut [DirEntry]) {
+    if entries.is_empty() {
+        return;
+    }
+    let Some(root) = git_root(dir) else { return };
+    let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
+    let Some(ignored) = check_ignore(&root, &paths) else {
+        return;
+    };
+    let ignored: HashSet<String> = ignored.into_iter().collect();
+    for entry in entries.iter_mut() {
+        entry.ignored = ignored.contains(&entry.path);
+    }
+}
+
+/// Repository root above `dir`, or None when `dir` is not inside a repo.
+fn git_root(dir: &str) -> Option<String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["rev-parse", "--show-toplevel"])
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let root = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if root.is_empty() {
+        None
+    } else {
+        Some(root)
+    }
+}
+
+/// Absolute paths among `paths` that `git check-ignore` reports as ignored.
+fn check_ignore(root: &str, paths: &[&str]) -> Option<Vec<String>> {
+    use std::io::Write as _;
+
+    let mut child = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["check-ignore", "-z", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    {
+        let stdin = child.stdin.as_mut()?;
+        for path in paths {
+            stdin.write_all(path.as_bytes()).ok()?;
+            stdin.write_all(&[0]).ok()?;
+        }
+    }
+    let output = child.wait_with_output().ok()?;
+    // Exit code 1 means "nothing matched", which is a normal answer, not an
+    // error — only stderr/failed spawn would be one.
+    Some(
+        output
+            .stdout
+            .split(|byte| *byte == 0)
+            .filter(|raw| !raw.is_empty())
+            .map(|raw| String::from_utf8_lossy(raw).into_owned())
+            .collect(),
+    )
 }
 
 /// Read a text file, rejecting non-UTF-8 and oversized content.
@@ -364,6 +446,15 @@ fn fs_walk_files(root: &str, max: usize) -> Vec<PathBuf> {
     files
 }
 
+/// Search results plus whether the cap cut them short.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SearchResults {
+    pub hits: Vec<SearchHit>,
+    /// True when more matches existed than the limit allowed: the panel says so
+    /// instead of silently dropping them.
+    pub truncated: bool,
+}
+
 /// Search files under `root` for `query`, respecting the panel options and
 /// the project's ignores; one hit per matching line, up to `limit` hits total.
 pub fn search_dir(
@@ -374,21 +465,37 @@ pub fn search_dir(
     use_regex: bool,
     limit: usize,
 ) -> Result<Vec<SearchHit>, String> {
+    Ok(search_dir_capped(root, query, case_sensitive, whole_word, use_regex, limit)?.hits)
+}
+
+/// Same search, but reports whether the limit hid matches.
+pub fn search_dir_capped(
+    root: &str,
+    query: &str,
+    case_sensitive: bool,
+    whole_word: bool,
+    use_regex: bool,
+    limit: usize,
+) -> Result<SearchResults, String> {
     let matcher = compile_matcher(query, case_sensitive, whole_word, use_regex)?;
     let limit = limit.clamp(1, 500);
     let mut hits = Vec::new();
 
     for path in walk_files(root, MAX_SEARCH_FILES) {
-        if hits.len() >= limit {
+        // Collect one past the cap: an extra hit is how we know it truncated.
+        if hits.len() > limit {
             break;
         }
         match fs::metadata(&path) {
             Ok(meta) if meta.is_file() && meta.len() <= MAX_SEARCH_FILE_BYTES => {}
             _ => continue,
         }
-        search_file(&path, &matcher, &mut hits, limit);
+        search_file(&path, &matcher, &mut hits, limit + 1);
     }
-    Ok(hits)
+
+    let truncated = hits.len() > limit;
+    hits.truncate(limit);
+    Ok(SearchResults { hits, truncated })
 }
 
 fn search_file(path: &Path, matcher: &Matcher, hits: &mut Vec<SearchHit>, limit: usize) {
@@ -675,9 +782,65 @@ mod tests {
     }
 
     #[test]
+    fn reports_when_the_limit_hid_matches() {
+        let dir = TempDir::new("truncate");
+        fs::write(dir.join("t.txt"), "hit\nhit\nhit\n").unwrap();
+
+        let capped = search_dir_capped(dir.path(), "hit", false, false, false, 2).unwrap();
+        assert_eq!(capped.hits.len(), 2);
+        assert!(capped.truncated, "more matches existed than the limit");
+
+        let whole = search_dir_capped(dir.path(), "hit", false, false, false, 3).unwrap();
+        assert_eq!(whole.hits.len(), 3);
+        assert!(!whole.truncated);
+    }
+
+    #[test]
     fn empty_query_and_bad_regex_error_out() {
         let dir = TempDir::new("badquery");
         assert!(search_dir(dir.path(), "", false, false, false, 10).is_err());
         assert!(search_dir(dir.path(), "([", false, false, true, 10).is_err());
+    }
+
+    #[test]
+    fn list_dir_marks_gitignored_entries() {
+        if !git_available() {
+            return;
+        }
+        let dir = TempDir::new("listignore");
+        init_repo(&dir);
+        fs::write(dir.join(".gitignore"), "generated/\n*.log\n").unwrap();
+        fs::create_dir_all(dir.0.join("generated")).unwrap();
+        fs::write(dir.join("debug.log"), "x").unwrap();
+        fs::write(dir.join("main.rs"), "x").unwrap();
+
+        let listing = list_dir(dir.path()).unwrap();
+        let ignored = |name: &str| {
+            listing
+                .iter()
+                .find(|entry| entry.name == name)
+                .map(|entry| entry.ignored)
+        };
+        assert_eq!(ignored("generated"), Some(true), "ignored directory");
+        assert_eq!(ignored("debug.log"), Some(true), "ignored file pattern");
+        assert_eq!(ignored("main.rs"), Some(false), "source file stays visible");
+        assert_eq!(
+            ignored(".gitignore"),
+            Some(false),
+            "the ignore file itself is not ignored"
+        );
+    }
+
+    #[test]
+    fn list_dir_outside_a_repo_ignores_nothing() {
+        let dir = TempDir::new("noignore");
+        // A temp dir inside a repository would inherit its rules and make the
+        // assertion meaningless, so skip in that unusual setup.
+        if git_root(dir.path()).is_some() {
+            return;
+        }
+        fs::create_dir_all(dir.0.join("target")).unwrap();
+        let listing = list_dir(dir.path()).unwrap();
+        assert!(listing.iter().all(|entry| !entry.ignored));
     }
 }
