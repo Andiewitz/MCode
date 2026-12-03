@@ -3,10 +3,10 @@ resolver = "2"
 members = ["src-tauri", "features/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
-repository = "https://example.com/andre1gr4ce/MCode"
+repository = "https://github.com/Andiewitz/MCode"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -671,7 +671,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "editor-core"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "embed-resource"
@@ -737,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "file-explorer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "regex",
  "serde",
@@ -1057,7 +1057,7 @@ dependencies = [
 
 [[package]]
 name = "git-panel"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
@@ -1757,7 +1757,7 @@ dependencies = [
 
 [[package]]
 name = "mcode"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "file-explorer",
  "git-panel",
