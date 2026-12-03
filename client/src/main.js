@@ -258,7 +258,7 @@ async function switchProject(path) {
   // Tabs belong to a project: remember this one's, then drop its buffers so
   // the next project doesn't inherit them.
   saveSession();
-  if (!editor?.closeAll()) {
+  if (editor && !editor.closeAll()) {
     setStatus('Kept the current project: some files have unsaved changes');
     return;
   }
