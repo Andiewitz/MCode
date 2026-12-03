@@ -483,12 +483,20 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
     activeIndex = index;
     const tab = tabs[index];
     if (tab) editor.setModel(tab.model);
+    editor.updateOptions({ readOnly: Boolean(tab?.readOnly) });
     renderTabs();
     onStateChange();
   }
 
-  function attachModel(model, { name, path }) {
-    const tab = { name, path, dirty: false, savedVersionId: model.getAlternativeVersionId(), model };
+  function attachModel(model, { name, path, readOnly = false }) {
+    const tab = {
+      name,
+      path,
+      readOnly,
+      dirty: false,
+      savedVersionId: model.getAlternativeVersionId(),
+      model,
+    };
     tab.savedLines = model.getValue().split('\n');
     model.onDidChangeContent(() => {
       const nowDirty = model.getAlternativeVersionId() !== tab.savedVersionId;
@@ -504,7 +512,7 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
     activate(tabs.length - 1);
   }
 
-  function openBuffer({ name, path, text }) {
+  function openBuffer({ name, path, text, readOnly = false }) {
     const existing = tabs.findIndex((tab) => tab.path === path);
     if (existing !== -1) {
       activate(existing); // already open — keep its in-memory model
@@ -519,7 +527,7 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
     } else {
       model = monaco.editor.createModel(text, lang, uri);
     }
-    attachModel(model, { name, path });
+    attachModel(model, { name, path, readOnly });
   }
 
   // Reattach a model that was opened before (its buffer still in memory).
@@ -550,6 +558,10 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
   async function save(report) {
     const tab = tabs[activeIndex];
     if (!tab) return;
+    if (tab.readOnly) {
+      report?.(`“${tabLabel(tab)}” is a read-only view`);
+      return;
+    }
     if (!tab.path) {
       report?.(`“${tabLabel(tab)}” has no backing file yet`);
       return;
@@ -591,6 +603,32 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
     editor.revealLineInCenter(line);
     editor.setPosition({ lineNumber: line, column: column ?? 1 });
     editor.focus();
+  }
+
+  /** Drop every buffer (project switch). Declining a dirty prompt aborts it. */
+  function closeAll() {
+    const dirty = tabs.filter((tab) => tab.dirty);
+    if (
+      dirty.length &&
+      !window.confirm(
+        `Close ${dirty.length} unsaved file${dirty.length === 1 ? '' : 's'}?`
+      )
+    ) {
+      return false;
+    }
+    for (const tab of tabs) {
+      try {
+        tab.model?.dispose?.();
+      } catch {
+        // model already gone
+      }
+    }
+    tabs = [];
+    activeIndex = -1;
+    editor.setModel(null);
+    renderTabs();
+    onStateChange();
+    return true;
   }
 
   function collectMarkers() {
@@ -678,7 +716,18 @@ export async function createEditor({ container, tabsBar, onStateChange, readFile
     open: openBuffer,
     save,
     close: closeTab,
+    closeAll,
     revealLocation,
+    /** What to persist so the workspace can be restored per project. */
+    session() {
+      return {
+        paths: tabs.map((tab) => tab.path).filter(Boolean),
+        active: tabs[activeIndex]?.path ?? null,
+      };
+    },
+    hasDirty() {
+      return tabs.some((tab) => tab.dirty);
+    },
     setTheme(theme) {
       editor.updateOptions({ theme: THEMES[theme] ? `mcode-${theme}` : 'mcode-dark' });
     },

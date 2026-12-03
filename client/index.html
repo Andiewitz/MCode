@@ -75,6 +75,8 @@
             <div class="hd">
               <span class="ttl">Files</span>
               <div class="hd-actions">
+                <button id="tree-refresh" class="ib" type="button" aria-label="Refresh files" title="Refresh files"></button>
+                <button id="tree-ignore-toggle" class="ib" type="button" aria-label="Hide ignored files" title="Hide ignored files" aria-pressed="false"></button>
                 <button id="tree-new-file" class="ib" type="button" aria-label="New file"></button>
                 <button id="tree-new-folder" class="ib" type="button" aria-label="New folder"></button>
                 <button id="tree-collapse" class="ib" type="button" aria-label="Collapse all"></button>
@@ -97,6 +99,7 @@
                 <button id="search-word" class="chip mono" type="button" aria-label="Whole word" aria-pressed="false">ab</button>
                 <button id="search-regex" class="chip mono" type="button" aria-label="Regular expression" aria-pressed="false">.*</button>
               </div>
+              <div id="search-scope" class="search-scope hidden"></div>
             </div>
             <div id="search-recent-wrap" class="hidden">
               <div class="lbl list-label">Recent</div>

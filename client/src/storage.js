@@ -9,6 +9,8 @@ export const KEYS = {
   SEARCH: 'mcode.search',
   PROJECT: 'mcode.project',
   PROJECTS: 'mcode.projects',
+  TREE: 'mcode.tree',
+  SESSION: 'mcode.session',
 };
 
 export function readJson(key, fallback) {

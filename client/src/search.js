@@ -4,8 +4,12 @@
 
 import { invoke } from './ipc.js';
 
+/**
+ * Returns `{ hits, truncated }`. The backend caps results and says whether the
+ * cap hid anything, so the panel can tell the user instead of just stopping.
+ */
 export async function searchFiles(rootPath, { query, caseSensitive, wholeWord, useRegex, limit }) {
-  return invoke('fs_search', {
+  const result = await invoke('fs_search', {
     root: rootPath,
     query,
     case_sensitive: caseSensitive,
@@ -13,6 +17,9 @@ export async function searchFiles(rootPath, { query, caseSensitive, wholeWord, u
     use_regex: useRegex,
     limit: limit ?? 200,
   });
+  // Older backends returned a bare array; stay tolerant of both shapes.
+  if (Array.isArray(result)) return { hits: result, truncated: false };
+  return { hits: result?.hits ?? [], truncated: Boolean(result?.truncated) };
 }
 
 // Highlight `query` inside `text` for display, honoring the search options.

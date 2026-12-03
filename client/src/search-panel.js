@@ -23,6 +23,10 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
   let opts = { case: false, word: false, regex: false };
   let recent = [];
   let timer = null;
+  // A folder picked from the explorer's menu narrows the search without
+  // changing the open project.
+  let scope = null;
+  const scopeEl = $('search-scope');
 
   clearBtn.innerHTML = closeIcon;
 
@@ -40,6 +44,32 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
       chip.classList.toggle('on', opts[key]);
       chip.setAttribute('aria-pressed', opts[key] ? 'true' : 'false');
     }
+  }
+
+  function renderScope() {
+    if (!scopeEl) return;
+    scopeEl.classList.toggle('hidden', !scope);
+    if (!scope) return;
+    const label = el('span', 'search-scope-scope mono', scope);
+    label.title = scope;
+    const clear = el('button', null, '×');
+    clear.type = 'button';
+    clear.title = 'Search the whole project again';
+    clear.setAttribute('aria-label', 'Clear search scope');
+    clear.addEventListener('click', () => {
+      scope = null;
+      renderScope();
+      run();
+    });
+    scopeEl.replaceChildren(label, clear);
+  }
+
+  /** Restrict the next searches to `dir` (from "Search in Folder"). */
+  function searchIn(dir) {
+    scope = dir || null;
+    renderScope();
+    if (input.value.trim()) run();
+    else input.focus();
   }
 
   function renderRecent({ animate = false } = {}) {
@@ -88,14 +118,17 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
     }
     results.replaceChildren(elSpan('empty-note', 'Searching…'));
     let hits;
+    let truncated = false;
     try {
-      hits = await searchFiles(getRootPath(), {
+      const found = await searchFiles(scope ?? getRootPath(), {
         query,
         caseSensitive: opts.case,
         wholeWord: opts.word,
         useRegex: opts.regex,
         limit: 200,
       });
+      hits = found.hits;
+      truncated = found.truncated;
     } catch (err) {
       results.replaceChildren(elSpan('empty-note', `Search failed: ${err}`));
       return;
@@ -124,8 +157,14 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
         byFile.size === 1 ? '' : 's'
       }`
     );
+    const truncNote = truncated
+      ? elSpan(
+          'lbl list-label trunc-note',
+          `Showing the first ${hits.length} matches — narrow the query or the folder`
+        )
+      : null;
     results.replaceChildren(
-      summary,
+      ...(truncNote ? [summary, truncNote] : [summary]),
       ...grouped.flatMap(([path, fileHits]) => {
         const parts = path.split(/[\\/]/);
         const fileRow = el('button', 'row');
@@ -193,6 +232,8 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
     }
     clearBtn.addEventListener('click', () => {
       input.value = '';
+      scope = null;
+      renderScope();
       results.replaceChildren();
       renderRecent({ animate: true });
       input.focus();
@@ -204,9 +245,14 @@ export function createSearchPanel({ isIpcAvailable, getRootPath, onReveal }) {
     bind,
     renderChips,
     renderRecent,
+    renderScope,
+    searchIn,
     run,
     resetResults,
     focus,
+    get scope() {
+      return scope;
+    },
     get opts() {
       return opts;
     },

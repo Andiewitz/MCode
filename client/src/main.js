@@ -10,9 +10,16 @@ import { createTerminal } from './terminal.js';
 import { applyProjectSwitch } from './project-switch.js';
 import { initLayout } from './layout.js';
 import { $ } from './dom.js';
-import { baseName, joinPath } from './path.js';
+import { baseName } from './path.js';
 import { KEYS, persist, readJson } from './storage.js';
-import { searchIcon, filePlusIcon, collapseIcon, folderIcon, moiraiLogo } from './icons.js';
+import {
+  searchIcon,
+  filePlusIcon,
+  collapseIcon,
+  folderIcon,
+  moiraiLogo,
+  refreshIcon,
+} from './icons.js';
 import { createOutput } from './output.js';
 import { createProblemsPanel } from './problems.js';
 import { createStatusBar } from './statusbar.js';
@@ -24,6 +31,7 @@ import { createProjectsPanel } from './projects-panel.js';
 import { createMenuPopover } from './menu.js';
 import { createPalette } from './palette.js';
 import { createShell } from './shell.js';
+import { readSession, writeSession } from './session.js';
 
 /* --- state ------------------------------------------------------------ */
 
@@ -40,6 +48,10 @@ let menu;
 let settings;
 let projects;
 let palette;
+
+// Session restore writes on a debounce and stays quiet while it reopens tabs.
+let sessionTimer = null;
+let restoringSession = false;
 
 /* --- panels ------------------------------------------------------------ */
 
@@ -133,6 +145,7 @@ palette = createPalette({
     { label: 'Toggle Terminal', hint: 'Ctrl+`', run: () => shell.toggleBottomTab('terminal') },
     { label: 'Toggle Terminal Sidebar', run: () => shell.setRightOpen(!shell.rightOpen) },
     { label: 'Save File', hint: 'Ctrl+S', run: () => editor?.save(saveReporter) },
+    { label: 'Refresh Files', run: () => refreshTree() },
     { label: 'Open Settings', run: () => settings.show() },
     { label: 'Reload Window', run: () => location.reload() },
   ],
@@ -145,6 +158,43 @@ function updateStatus() {
   const info = editor?.activeInfo?.() ?? null;
   statusBar.update({ rootPath, rootName, info });
   tree?.setActiveFile(info?.path ?? null);
+  scheduleSessionSave();
+}
+
+function saveSession(root = rootPath) {
+  if (!root || !editor) return;
+  persist(
+    KEYS.SESSION,
+    writeSession(readJson(KEYS.SESSION, { projects: {} }), root, editor.session())
+  );
+}
+
+function scheduleSessionSave() {
+  if (restoringSession) return;
+  clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(() => saveSession(), 400);
+}
+
+/** Reopen the tabs this project had last time; missing files are skipped. */
+async function restoreSession(root) {
+  if (!root || !editor || !ipcAvailable()) return;
+  const saved = readSession(readJson(KEYS.SESSION, { projects: {} }), root);
+  if (!saved) return;
+  restoringSession = true;
+  try {
+    for (const path of saved.paths) {
+      try {
+        const text = await invoke('fs_read_text_file', { path });
+        editor.open({ name: baseName(path), path, text });
+      } catch {
+        // Deleted or moved since the last run — forget that tab.
+      }
+    }
+    if (saved.active) editor.open({ name: baseName(saved.active), path: saved.active, text: '' });
+  } finally {
+    restoringSession = false;
+    saveSession(root);
+  }
 }
 
 async function openPath(path) {
@@ -160,16 +210,32 @@ function openFileFromTree(entry) {
   return openPath(entry.path);
 }
 
+// Every mount of the explorer gets the same wiring: opening files, reporting
+// status, refreshing after a file operation, and the two menu actions that
+// leave the panel.
+function treeOptions(root = rootPath) {
+  return {
+    rootPath: root,
+    onOpen: openFileFromTree,
+    onStatus: setStatus,
+    requestRefresh: refreshTree,
+    onSearchInFolder: (dir) => {
+      shell.setSideTool('search');
+      searchPanel.searchIn(dir);
+    },
+    onOpenInTerminal: async (dir) => {
+      await terminal?.add(dir);
+      shell.revealTerminal();
+      setStatus(`Terminal opened in ${dir}`);
+    },
+  };
+}
+
 async function refreshTree() {
   if (!rootPath) return;
   // New, renamed or deleted files make the quick-open index stale.
   palette?.invalidate();
-  tree = await mountFileTree($('file-tree'), {
-    rootPath,
-    onOpen: openFileFromTree,
-    onStatus: setStatus,
-    requestRefresh: refreshTree,
-  });
+  tree = await mountFileTree($('file-tree'), treeOptions());
   if (window.__mcode) window.__mcode.tree = tree;
 }
 
@@ -189,6 +255,13 @@ async function switchProject(path) {
     setStatus(`Cannot open project: ${err}`);
     return;
   }
+  // Tabs belong to a project: remember this one's, then drop its buffers so
+  // the next project doesn't inherit them.
+  saveSession();
+  if (!editor?.closeAll()) {
+    setStatus('Kept the current project: some files have unsaved changes');
+    return;
+  }
   rootPath = path;
   rootName = baseName(path);
   persist(KEYS.PROJECT, { path });
@@ -200,13 +273,7 @@ async function switchProject(path) {
     await applyProjectSwitch({
       path,
       resetTerminals: (next) => terminal?.resetAll(next),
-      mountTree: (next) =>
-        mountFileTree($('file-tree'), {
-          rootPath: next,
-          onOpen: openFileFromTree,
-          onStatus: setStatus,
-          requestRefresh: refreshTree,
-        }),
+      mountTree: (next) => mountFileTree($('file-tree'), treeOptions(next)),
       onTree: (nextTree) => {
         tree = nextTree;
         if (window.__mcode) window.__mcode.tree = nextTree;
@@ -217,6 +284,7 @@ async function switchProject(path) {
   } catch (err) {
     setStatus(`Could not load project tree: ${err}`);
   }
+  await restoreSession(path);
   updateStatus();
   gitPanel.refresh();
 }
@@ -254,7 +322,13 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
-window.addEventListener('focus', () => gitPanel.schedule());
+// Work done elsewhere (a commit, a checkout, a branch switch) should reach the
+// panels without a restart. The tree keeps its expansion — it refreshes from
+// its own button, or the palette command — while the cheap snapshots rebuild.
+window.addEventListener('focus', () => {
+  palette?.invalidate();
+  gitPanel.schedule();
+});
 
 /* --- init -------------------------------------------------------------- */
 
@@ -268,6 +342,7 @@ async function init() {
   $('tree-new-file').innerHTML = filePlusIcon;
   $('tree-new-folder').innerHTML = folderIcon;
   $('tree-collapse').innerHTML = collapseIcon;
+  $('tree-refresh').innerHTML = refreshIcon;
   shell.decorate();
 
   layout = initLayout({
@@ -309,12 +384,7 @@ async function init() {
   shell.placeTerminalView();
 
   if (!ipcAvailable()) {
-    tree = await mountFileTree($('file-tree'), {
-      rootPath: null,
-      onOpen: openFileFromTree,
-      onStatus: setStatus,
-      requestRefresh: refreshTree,
-    });
+    tree = await mountFileTree($('file-tree'), treeOptions(null));
     // Debug/e2e hook: drive the shell from tests without Tauri IPC.
     window.__mcode = { editor, terminal, tree };
     palette.warm();
@@ -360,18 +430,14 @@ async function init() {
     projects.remember(rootPath);
   }
 
-  tree = await mountFileTree($('file-tree'), {
-    rootPath,
-    onOpen: openFileFromTree,
-    onStatus: setStatus,
-    requestRefresh: refreshTree,
-  });
+  tree = await mountFileTree($('file-tree'), treeOptions());
 
   // Debug/e2e hook: drive the shell from tests without Tauri IPC.
   window.__mcode = { editor, terminal, tree };
 
   // Index in the background so the first Ctrl+P lists files immediately.
   palette.warm();
+  await restoreSession(rootPath);
 
   shell.setSideTool(shell.sideTool || 'files');
   shell.setBottomTab(shell.termDock === 'right' ? shell.bottomTab : shell.bottomTab || 'terminal');
@@ -399,31 +465,17 @@ $('header-search-btn').addEventListener('click', () => {
   searchPanel.focus();
 });
 $('tree-collapse').addEventListener('click', () => tree?.collapseAll());
-$('tree-new-folder').addEventListener('click', async () => {
-  if (!rootPath) return setStatus('Open a project first');
-  const name = window.prompt('New folder name:');
-  if (!name) return;
-  const path = joinPath(rootPath, name.trim());
-  try {
-    await invoke('fs_create_dir', { path });
-    await refreshTree();
-    setStatus(`Created folder ${name}`);
-  } catch (err) {
-    setStatus(`Create folder failed: ${err}`);
-  }
+$('tree-refresh').addEventListener('click', () => {
+  refreshTree();
+  setStatus('Refreshed the file tree');
 });
-$('tree-new-file').addEventListener('click', async () => {
+$('tree-new-folder').addEventListener('click', () => {
   if (!rootPath) return setStatus('Open a project first');
-  const name = window.prompt('New file name:');
-  if (!name) return;
-  const path = joinPath(rootPath, name.trim());
-  try {
-    await invoke('fs_create_file', { path });
-    await refreshTree();
-    setStatus(`Created ${name}`);
-  } catch (err) {
-    setStatus(`Create file failed: ${err}`);
-  }
+  tree?.newEntry('dir');
+});
+$('tree-new-file').addEventListener('click', () => {
+  if (!rootPath) return setStatus('Open a project first');
+  tree?.newEntry('file');
 });
 $('run-add').addEventListener('click', () =>
   setStatus('Custom run configurations are on the roadmap')

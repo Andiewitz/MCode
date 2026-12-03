@@ -2,7 +2,7 @@
 // calls live in git.js; opening a changed file goes through the editor getter.
 
 import { $, el, elSpan } from './dom.js';
-import { fetchGitStatus, commit } from './git.js';
+import { fetchGitStatus, commit, stage, unstage, diff } from './git.js';
 import { invoke, ipcAvailable } from './ipc.js';
 import { prettyRemote, joinPath } from './path.js';
 import { stagger } from './motion.js';
@@ -62,27 +62,40 @@ export function createGitPanel({ getRootPath, getEditor, setStatus, logOutput, o
     } else {
       changesEl.replaceChildren(
         ...changes.map((change) => {
-          const row = el('button', 'row');
-          row.type = 'button';
-          row.style.paddingLeft = '8px';
           const parts = change.path.split('/');
-          const name = el('span', null, parts.at(-1));
-          row.appendChild(name);
+          const row = el('div', `row git-row${change.staged ? ' staged' : ''}`);
+          row.tabIndex = 0;
+          row.setAttribute('role', 'button');
+          row.title = `${change.path} — click for the diff, double-click to open`;
+
+          const stageBtn = el('button', `git-stage${change.staged ? ' on' : ''}`);
+          stageBtn.type = 'button';
+          stageBtn.setAttribute('aria-pressed', change.staged ? 'true' : 'false');
+          stageBtn.setAttribute(
+            'aria-label',
+            `${change.staged ? 'Unstage' : 'Stage'} ${change.path}`
+          );
+          stageBtn.appendChild(el('span', 'git-check'));
+          stageBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            toggleStage(change);
+          });
+          row.appendChild(stageBtn);
+
+          row.appendChild(el('span', 'result-file', parts.at(-1)));
           if (parts.length > 1) {
-            const dir = el('span', 'lbl', parts.slice(0, -1).join('/'));
-            row.appendChild(dir);
+            row.appendChild(el('span', 'lbl', parts.slice(0, -1).join('/')));
           }
           const letter = el('span', 'git-status-letter', change.code);
           letter.dataset.code = change.code;
           row.appendChild(letter);
-          row.title = change.path;
-          row.addEventListener('click', async () => {
-            try {
-              const fullPath = joinPath(getRootPath(), change.path);
-              const text = await invoke('fs_read_text_file', { path: fullPath });
-              getEditor().open({ name: parts.at(-1), path: fullPath, text });
-            } catch (err) {
-              setStatus(`Could not open ${change.path}: ${err}`);
+
+          row.addEventListener('click', () => openDiff(change));
+          row.addEventListener('dblclick', () => openFile(change));
+          row.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openDiff(change);
             }
           });
           return row;
@@ -92,10 +105,55 @@ export function createGitPanel({ getRootPath, getEditor, setStatus, logOutput, o
     }
 
     if (!committing && !commitFlash) {
+      const staged = changes.filter((change) => change.staged).length;
       commitBtn.disabled = changes.length === 0 || !info;
-      commitBtn.textContent = changes.length
-        ? `Commit ${changes.length} file${changes.length === 1 ? '' : 's'}`
-        : 'Commit';
+      commitBtn.textContent = !changes.length
+        ? 'Commit'
+        : staged
+          ? `Commit ${staged} staged`
+          : `Commit all ${changes.length}`;
+    }
+  }
+
+  /** Checkbox in the change row: stage / unstage one path. */
+  async function toggleStage(change) {
+    const rootPath = getRootPath();
+    if (!rootPath) return;
+    try {
+      if (change.staged) await unstage(rootPath, [change.path]);
+      else await stage(rootPath, [change.path]);
+      await refresh();
+    } catch (err) {
+      setStatus(`${change.staged ? 'Unstage' : 'Stage'} failed: ${err}`);
+    }
+  }
+
+  /** Click on a change row: open its unified diff in a read-only tab. */
+  async function openDiff(change) {
+    const rootPath = getRootPath();
+    if (!rootPath) return;
+    try {
+      const text = await diff(rootPath, change.path, change.staged);
+      const scope = change.staged ? 'staged' : 'worktree';
+      const fullPath = joinPath(rootPath, change.path);
+      getEditor().open({
+        name: `${change.path.split('/').pop()} (${scope})`,
+        path: `${fullPath} (${scope})`,
+        text,
+        readOnly: true,
+      });
+    } catch (err) {
+      setStatus(`Diff failed: ${err}`);
+    }
+  }
+
+  async function openFile(change) {
+    try {
+      const fullPath = joinPath(getRootPath(), change.path);
+      const text = await invoke('fs_read_text_file', { path: fullPath });
+      getEditor().open({ name: change.path.split('/').pop(), path: fullPath, text });
+    } catch (err) {
+      setStatus(`Could not open ${change.path}: ${err}`);
     }
   }
 

@@ -4,9 +4,12 @@
 // Git statuses (when provided) tint the label: added green, modified blue.
 
 import { invoke, ipcAvailable } from './ipc.js';
-import { chevronDownIcon, folderIcon, fileIcon } from './icons.js';
+import { chevronDownIcon, eyeIcon, eyeOffIcon, folderIcon, fileIcon } from './icons.js';
 import { joinPath } from './path.js';
 import { replay } from './motion.js';
+import { KEYS, persist, readJson } from './storage.js';
+import { passesIgnoreFilter, treeRowClass } from './tree-ignore.js';
+import { entryMenuItems, openContextMenu } from './context-menu.js';
 
 function el(tag, className, textContent) {
   const node = document.createElement(tag);
@@ -36,15 +39,238 @@ function kindForName(name = '') {
   return EXT_KIND[ext] || '';
 }
 
+/* --- ignored entries --------------------------------------------------- */
+
+// Ignored rows are dimmed by default and hidden when asked. The state lives
+// here because the app mounts exactly one tree; a remount (project switch or
+// refresh) re-reads it from storage.
+let hideIgnored = false;
+// Callbacks of the currently mounted tree, for actions that change the
+// filesystem (rename, delete, file creation) or leave the explorer.
+let treeRefresh = null;
+let treeStatus = null;
+let treeOpen = null;
+let treeSearchIn = null;
+let treeOpenTerminal = null;
+
+function loadIgnoreFilter() {
+  hideIgnored = Boolean(readJson(KEYS.TREE, { hideIgnored: false }).hideIgnored);
+}
+
+function syncIgnoreButton() {
+  const btn = document.getElementById('tree-ignore-toggle');
+  if (!btn) return;
+  btn.innerHTML = hideIgnored ? eyeOffIcon : eyeIcon;
+  btn.classList.toggle('on', hideIgnored);
+  btn.setAttribute('aria-pressed', hideIgnored ? 'true' : 'false');
+  btn.title = hideIgnored ? 'Show ignored files' : 'Hide ignored files';
+  btn.setAttribute('aria-label', btn.title);
+}
+
+function bindIgnoreToggle(requestRefresh) {
+  const btn = document.getElementById('tree-ignore-toggle');
+  if (!btn) return;
+  // Assignment, not addEventListener: a remount must not stack handlers.
+  btn.onclick = () => {
+    hideIgnored = !hideIgnored;
+    persist(KEYS.TREE, { hideIgnored });
+    syncIgnoreButton();
+    requestRefresh?.();
+  };
+}
+
+/* --- file operations --------------------------------------------------- */
+
+function parentDir(path = '') {
+  return path.replace(/[\\/][^\\/]*$/, '');
+}
+
+function findRow(path) {
+  return [...document.querySelectorAll('.tree-node')].find((row) => row.dataset.path === path);
+}
+
+function waitFor(predicate, timeout = 2000) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      if (predicate() || Date.now() - started > timeout) resolve();
+      else setTimeout(tick, 50);
+    };
+    tick();
+  });
+}
+
+/** Swap a row's label for an input; Enter commits, Escape restores. */
+function beginRename(entry, row) {
+  if (!row) return;
+  const label = row.querySelector('.label');
+  if (!label || row.querySelector('.tree-inline-input')) return;
+
+  const input = document.createElement('input');
+  input.className = 'tree-inline-input';
+  input.value = entry.name;
+  input.setAttribute('aria-label', `Rename ${entry.name}`);
+  label.replaceWith(input);
+  input.focus();
+  input.select();
+
+  let settled = false;
+  const restore = () => {
+    if (settled) return;
+    settled = true;
+    input.replaceWith(label);
+  };
+  const commit = async () => {
+    if (settled) return;
+    const name = input.value.trim();
+    if (!name || name === entry.name) return restore();
+    settled = true;
+    try {
+      await invoke('fs_rename', { from: entry.path, to: joinPath(parentDir(entry.path), name) });
+      treeRefresh?.();
+    } catch (err) {
+      settled = false;
+      restore();
+      treeStatus?.(`Rename failed: ${err}`);
+    }
+  };
+
+  input.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commit();
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      restore();
+    }
+  });
+  input.addEventListener('blur', () => {
+    if (!settled) commit();
+  });
+}
+
+/** Add an inline name field as the first row of `dirPath`. */
+async function beginCreate(dirPath, kind) {
+  const row = findRow(dirPath);
+  if (!row || row.dataset.isDir !== 'true') return;
+  if (!row.classList.contains('expanded')) {
+    row.click();
+    await waitFor(() => row.classList.contains('expanded'));
+  }
+  const container = row.parentElement?.querySelector('.tree-children');
+  if (!container) return;
+
+  const holder = el('div', 'tree-node create-row');
+  holder.style.setProperty(
+    '--depth',
+    String(Number(row.style.getPropertyValue('--depth') || 0) + 1)
+  );
+  const input = document.createElement('input');
+  input.className = 'tree-inline-input';
+  input.placeholder = kind === 'dir' ? 'New folder name' : 'New file name';
+  input.setAttribute('aria-label', input.placeholder);
+  holder.appendChild(input);
+  container.prepend(holder);
+  input.focus();
+
+  let settled = false;
+  const finish = () => {
+    settled = true;
+    holder.remove();
+  };
+  const commit = async () => {
+    if (settled) return;
+    const name = input.value.trim();
+    if (!name) return finish();
+    const target = joinPath(dirPath, name);
+    try {
+      await invoke(kind === 'dir' ? 'fs_create_dir' : 'fs_create_file', { path: target });
+      finish();
+      treeRefresh?.();
+      if (kind === 'file') treeOpen?.({ name, path: target });
+    } catch (err) {
+      finish();
+      treeStatus?.(`Create failed: ${err}`);
+    }
+  };
+
+  input.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commit();
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      finish();
+    }
+  });
+  input.addEventListener('blur', () => {
+    if (!settled) commit();
+  });
+}
+
+async function runEntryAction(id, entry, isRoot) {
+  const dir = entry.is_dir ? entry.path : parentDir(entry.path);
+  switch (id) {
+    case 'new-file':
+      return beginCreate(dir, 'file');
+    case 'new-folder':
+      return beginCreate(dir, 'dir');
+    case 'rename':
+      return beginRename(entry, findRow(entry.path));
+    case 'copy-path':
+      try {
+        await navigator.clipboard.writeText(entry.path);
+        treeStatus?.(`Copied ${entry.path}`);
+      } catch {
+        treeStatus?.(entry.path);
+      }
+      return;
+    case 'search-in-folder':
+      return treeSearchIn?.(dir);
+    case 'reveal-terminal':
+      return treeOpenTerminal?.(dir);
+    case 'delete': {
+      if (isRoot) return;
+      if (!window.confirm(`Move “${entry.name}” to the trash?`)) return;
+      try {
+        await invoke('fs_delete', { path: entry.path });
+        treeRefresh?.();
+        treeStatus?.(`Moved ${entry.name} to the trash`);
+      } catch (err) {
+        treeStatus?.(`Delete failed: ${err}`);
+      }
+      return;
+    }
+    default:
+      return undefined;
+  }
+}
+
+function openEntryMenu(event, entry, isRoot) {
+  event.preventDefault();
+  event.stopPropagation();
+  openContextMenu({
+    x: event.clientX,
+    y: event.clientY,
+    items: entryMenuItems(entry, { isRoot, isDir: Boolean(entry.is_dir) }),
+    onSelect: (id) => runEntryAction(id, entry, isRoot),
+  });
+}
+
 function note(text, depth = 0) {
   const node = el('div', 'tree-note', text);
   node.style.setProperty('--depth', String(depth));
   return node;
 }
 
-function rowShell({ className, path, depth, label }) {
+function rowShell({ className, path, depth, label, ignored = false }) {
   const row = el('div', className);
   row.dataset.path = path;
+  if (ignored) row.title = 'Ignored by git — still openable';
   row.style.setProperty('--depth', String(depth));
   row.setAttribute('role', 'treeitem');
   row.setAttribute('aria-label', label);
@@ -63,24 +289,29 @@ function rowShell({ className, path, depth, label }) {
 }
 
 function fileNode(entry, onOpen, depth) {
-  const row = rowShell({ className: 'tree-node file', path: entry.path, depth, label: entry.name });
+  const row = rowShell({
+    className: treeRowClass('tree-node file', entry),
+    path: entry.path,
+    depth,
+    label: entry.name,
+    ignored: entry.ignored,
+  });
   row.appendChild(el('span', 'spacer12'));
   const kind = kindForName(entry.name);
   const icon = elFromHtml('span', `icon${kind ? ` ${kind}` : ''}`, fileIcon);
   row.appendChild(icon);
   row.appendChild(el('span', 'label', entry.name));
+  row.dataset.isDir = 'false';
   row.addEventListener('click', () => onOpen(entry));
-  row.addEventListener('dblclick', async (event) => {
+  row.addEventListener('dblclick', (event) => {
     event.stopPropagation();
-    const next = window.prompt('Rename:', entry.name);
-    if (!next || next === entry.name) return;
-    const parent = entry.path.replace(/[\\/][^\\/]*$/, '');
-    const newPath = joinPath(parent, next.trim());
-    try {
-      await invoke('fs_rename', { from: entry.path, to: newPath });
-      requestRefresh?.();
-    } catch (err) {
-      onStatus(`Rename failed: ${err}`);
+    beginRename(entry, row);
+  });
+  row.addEventListener('contextmenu', (event) => openEntryMenu(event, entry, false));
+  row.addEventListener('keydown', (event) => {
+    if (event.key === 'F2') {
+      event.preventDefault();
+      beginRename(entry, row);
     }
   });
   return row;
@@ -92,10 +323,11 @@ function dirNode(entry, onOpen, onStatus, depth) {
   // children list stay out of each other's layout flow.
 
   const row = rowShell({
-    className: `tree-node dir${isRoot ? ' root' : ''}`,
+    className: treeRowClass(`tree-node dir${isRoot ? ' root' : ''}`, entry),
     path: entry.path,
     depth,
     label: entry.name,
+    ignored: entry.ignored,
   });
 
   const caret = elFromHtml('span', 'caret', chevronDownIcon);
@@ -113,13 +345,14 @@ function dirNode(entry, onOpen, onStatus, depth) {
       children.replaceChildren(note('loading…', depth + 1));
       try {
         const entries = await invoke('fs_list_dir', { path: entry.path });
-        const nodes = entries.map((child) =>
+        const visible = entries.filter((child) => passesIgnoreFilter(child, hideIgnored));
+        const nodes = visible.map((child) =>
           child.is_dir
             ? dirNode(child, onOpen, onStatus, depth + 1)
             : fileNode(child, onOpen, depth + 1)
         );
         if (nodes.length === 0) {
-          nodes.push(note('empty', depth + 1));
+          nodes.push(note(entries.length ? 'only ignored entries' : 'empty', depth + 1));
         }
         children.replaceChildren(...nodes);
         loaded = true;
@@ -148,20 +381,19 @@ function dirNode(entry, onOpen, onStatus, depth) {
     }
   });
 
+  row.dataset.isDir = 'true';
+  row.addEventListener('contextmenu', (event) => openEntryMenu(event, entry, isRoot));
+  row.addEventListener('keydown', (event) => {
+    if (event.key === 'F2' && !isRoot) {
+      event.preventDefault();
+      beginRename(entry, row);
+    }
+  });
   if (!isRoot) {
-    row.addEventListener('dblclick', async (event) => {
+    row.addEventListener('dblclick', (event) => {
       event.stopPropagation();
       event.preventDefault();
-      const next = window.prompt('Rename:', entry.name);
-      if (!next || next === entry.name) return;
-      const parent = entry.path.replace(/[\\/][^\\/]*$/, '');
-      const newPath = joinPath(parent, next.trim());
-      try {
-        await invoke('fs_rename', { from: entry.path, to: newPath });
-        requestRefresh?.();
-      } catch (err) {
-        onStatus(`Rename failed: ${err}`);
-      }
+      beginRename(entry, row);
     });
   }
 
@@ -176,8 +408,19 @@ function dirNode(entry, onOpen, onStatus, depth) {
  * Calls `onStatus(message)` on failures, `onOpen(entry)` on file click.
  * Returns `{ setActiveFile(path), setGitStatus(changes), collapseAll() }`.
  */
-export async function mountFileTree(rootEl, { rootPath, onOpen, onStatus, requestRefresh }) {
+export async function mountFileTree(
+  rootEl,
+  { rootPath, onOpen, onStatus, requestRefresh, onSearchInFolder, onOpenInTerminal }
+) {
   rootEl.replaceChildren();
+  treeRefresh = requestRefresh ?? null;
+  treeStatus = onStatus ?? null;
+  treeOpen = onOpen ?? null;
+  treeSearchIn = onSearchInFolder ?? null;
+  treeOpenTerminal = onOpenInTerminal ?? null;
+  loadIgnoreFilter();
+  syncIgnoreButton();
+  bindIgnoreToggle(requestRefresh);
 
   if (!ipcAvailable()) {
     rootEl.appendChild(
@@ -233,6 +476,10 @@ export async function mountFileTree(rootEl, { rootPath, onOpen, onStatus, reques
     },
     collapseAll() {
       rootEl.querySelectorAll('.tree-node.expanded').forEach((n) => n.click());
+    },
+    // Header buttons create at the project root, same flow as the menu.
+    newEntry(kind) {
+      return beginCreate(rootPath, kind);
     },
     // changes: [{ code: 'M', path: 'relative/path' }] — matched by suffix
     setGitStatus(changes) {

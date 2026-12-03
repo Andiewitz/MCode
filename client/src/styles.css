@@ -811,6 +811,33 @@ body.row-resizing {
   display: flex;
   gap: 4px;
 }
+.search-scope {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 9px;
+  border-radius: 7px;
+  background: var(--hover);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  min-width: 0;
+}
+.search-scope-scope {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-scope button {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  color: var(--text-dim);
+}
+.search-scope button:hover {
+  background: var(--sel);
+  color: var(--text-strong);
+}
 .commit-body {
   padding: 0 12px 12px;
   display: flex;
@@ -1001,6 +1028,14 @@ body.row-resizing {
 .tree-node[data-git='?'] > .label {
   color: var(--amber);
 }
+/* Gitignored rows stay reachable but recede: no color, just less ink. */
+.tree-node.ignored > .label,
+.tree-node.ignored .icon {
+  opacity: 0.5;
+}
+.tree-node.ignored > .label {
+  font-style: italic;
+}
 .tree-children {
   min-width: 0;
 }
@@ -1014,6 +1049,65 @@ body.row-resizing {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Inline rename / new-entry field: sits where the row label would be. */
+.tree-inline-input {
+  width: 100%;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--island-2);
+  color: var(--text-strong);
+  font: inherit;
+  padding: 0 6px;
+  min-width: 0;
+}
+.tree-node.create-row {
+  padding-right: 10px;
+}
+
+/* --- explorer context menu --------------------------------------------- */
+
+.ctx-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 208px;
+  padding: 6px;
+  border-radius: 12px;
+  background-color: var(--island-2);
+  -webkit-backdrop-filter: var(--island-blur);
+  backdrop-filter: var(--island-blur);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44), 0 0 0 1px var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: pop-in 120ms var(--ease-out) both;
+}
+.ctx-row {
+  width: 100%;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.ctx-row:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text-strong);
+}
+.ctx-row:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ctx-row.danger {
+  color: var(--red);
+}
+.ctx-hint {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 11px;
 }
 /* file-kind colors */
 .fi-blue {
@@ -1051,10 +1145,50 @@ body.row-resizing {
 .result-line {
   font-size: 12px;
 }
+.trunc-note {
+  color: var(--amber);
+  padding-top: 2px;
+  padding-bottom: 0;
+  white-space: normal;
+  line-height: 1.4;
+}
 .git-status-letter {
   font-weight: 600;
   font-size: 12px;
   margin-left: auto;
+}
+/* Change rows: checkbox stages one path, the row itself opens its diff. */
+.git-row {
+  cursor: pointer;
+  padding-left: 8px;
+}
+.git-stage {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.git-stage:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.git-stage .git-check {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: transparent;
+}
+.git-stage.on {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.git-stage.on .git-check {
+  background: var(--accent);
+}
+.git-row.staged .lbl {
+  opacity: 0.75;
 }
 .git-status-letter[data-code='M'] {
   color: var(--blue);
