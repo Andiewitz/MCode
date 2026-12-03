@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    name: Build .deb and .AppImage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Tauri system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libssl-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Tagging is the publish step; the draft keeps the release private until
+      # a human reads the notes and attaches the changelog entry.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Moirai ${{ github.ref_name }}
+          releaseBody: |
+            Linux builds (`.deb` and `.AppImage`) are attached below.
+
+            See [CHANGELOG.md](https://github.com/Andiewitz/MCode/blob/main/CHANGELOG.md)
+            for what changed in this release.
+          releaseDraft: true
+          prerelease: false
+          args: --bundles deb,appimage
