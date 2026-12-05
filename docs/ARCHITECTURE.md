@@ -1,8 +1,11 @@
-# MCode Architecture
+# Moirai Architecture
 
-> Audience: anyone working on MCode, especially if this is your first IDE.
-> This document explains how IDEs work, what MCode does today, and the
-> architecture MCode should grow into without losing its main advantage:
+> The repository, the Cargo package and the binary are still named `mcode`;
+> the product is Moirai.
+
+> Audience: anyone working on Moirai, especially if this is your first IDE.
+> This document explains how IDEs work, what Moirai does today, and the
+> architecture Moirai should grow into without losing its main advantage:
 > it is small, fast, and has no Electron/Node runtime.
 
 ---
@@ -78,14 +81,14 @@ language, a webview framework, a Node runtime, telemetry, extension hosts,
 and background pollers. Each is reasonable alone; together they cost
 gigabytes and seconds of startup.
 
-MCode's bet is the opposite: **do less by default, load on demand, and put
+Moirai's bet is the opposite: **do less by default, load on demand, and put
 the slow parts in Rust.**
 
 ---
 
-## 2. MCode today
+## 2. Moirai today
 
-MCode is a **Tauri 2.12.5** desktop app: one Rust process hosts the operating
+Moirai is a **Tauri 2.12.5** desktop app: one Rust process hosts the operating
 system webview and serves a static frontend from `client/`. There is no
 Node.js, no bundler, and no frontend framework.
 
@@ -192,7 +195,7 @@ Events (backend → frontend streams):
 ### 2.3.1 The project walk (`fs_walk` / `fs_search`)
 
 Quick-open and search-in-files both need "every file in this project that
-matters". MCode does not keep its own ignore parser: it asks git, which is
+matters". Moirai does not keep its own ignore parser: it asks git, which is
 already a dependency for the git panel.
 
 ```
@@ -204,7 +207,7 @@ git -C <root> ls-files -z --cached --others --exclude-standard
 
 The result is the project's own definition of source: generated output,
 `target/`, `node_modules/`, build caches and local `.env`-style files are
-excluded because the project says so, not because MCode guessed a name.
+excluded because the project says so, not because Moirai guessed a name.
 
 - Paths come back NUL-separated, so filenames with newlines survive.
   `--cached` still lists files deleted from the worktree; those are dropped
