@@ -331,23 +331,28 @@ Solid foundations:
 - The Rust/webview split is right.
 - The feature-crate pattern keeps native logic separable.
 - The file tree is already lazy.
+- One ignore-aware walk (`git ls-files`) defines the project for the explorer,
+  quick-open and search, so the three cannot disagree about what source is.
 - Monaco and xterm are vendored, so the app works offline.
 - Terminal sessions have proper process-group cleanup.
+- Session restore is per project and never invents a buffer for a file it could
+  not read.
 - There is a real test seam (`node --test` + Rust unit tests).
 
 Scaffolding that will not scale:
 
-- `main.js` is ~450 lines but still owns app-wide concerns (popovers, panels,
+- `main.js` is ~510 lines and still owns app-wide concerns (popovers, panels,
   status bar, search, git, run presets) with no store between them.
 - Session restore covers open tabs only: cursor, scroll and folded regions are
   not restored yet.
 - State is scattered across modules and `localStorage`.
 - IPC payloads are ad-hoc objects with no shared contract.
 - Search is one blocking call returning a capped array — no streaming, no cancel.
-- There is no file watcher; the tree can go stale.
-- `csp: null` in `tauri.conf.json` is permissive.
+- There is no file watcher; the tree holds its last listing until a refresh.
+- `csp: null` in `tauri.conf.json` is permissive, and `fs_*` paths are not
+  scoped to the project root.
 - Terminal lives in `lib.rs` instead of a feature crate.
-- No LSP, no command registry, no keybinding map, no session restore.
+- No LSP, no command registry, no keybinding map.
 - Monaco is loaded eagerly on startup.
 
 ---

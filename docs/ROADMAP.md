@@ -13,7 +13,7 @@ Ordered, intentionally small steps — the IDE earns each feature.
 - [x] Tabs: open/close/switch, in-memory buffers, dirty markers
 - [x] Editing surface: Monaco (vendored, no build step)
 - [x] Save / Ctrl-S over IPC, dirty-state indicator in tab + status bar
-- [ ] Tab/session persistence between app restarts
+- [x] Tab/session persistence between app restarts (per project — landed in 0.4)
 
 ## 0.3 — polish
 
@@ -27,7 +27,8 @@ Ordered, intentionally small steps — the IDE earns each feature.
       word wrap, persisted in `mcode.editor`
 - [ ] Settings file, keybindings map
 - [x] Window icons (`assets/icon.png` → `scripts/generate-icons.py`)
-- [ ] `tauri build` bundling
+- [x] `tauri build` bundling — the release workflow builds `.deb` and
+      `.AppImage` on every `v*` tag
 
 Header wordmark pass across all four themes is documented in `docs/screenshots/`.
 
