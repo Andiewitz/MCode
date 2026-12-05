@@ -181,16 +181,21 @@ async function restoreSession(root) {
   const saved = readSession(readJson(KEYS.SESSION, { projects: {} }), root);
   if (!saved) return;
   restoringSession = true;
+  const opened = new Set();
   try {
     for (const path of saved.paths) {
       try {
         const text = await invoke('fs_read_text_file', { path });
         editor.open({ name: baseName(path), path, text });
+        opened.add(path);
       } catch {
-        // Deleted or moved since the last run — forget that tab.
+        // Deleted, moved or unreadable since the last run — forget that tab
+        // entirely. Opening it with empty text would give a buffer that looks
+        // saved and could overwrite the real file on the next Ctrl-S.
       }
     }
-    if (saved.active) editor.open({ name: baseName(saved.active), path: saved.active, text: '' });
+    const active = opened.has(saved.active) ? saved.active : null;
+    if (active) editor.open({ name: baseName(active), path: active, text: '' });
   } finally {
     restoringSession = false;
     saveSession(root);
