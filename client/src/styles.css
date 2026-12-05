@@ -32,9 +32,6 @@
   /* Surfaces are glass by default. A theme opts in by giving these real
      values; themes that stay flat leave the blur off. */
   --island-radius: 14px;
-  /* Overlays (menus, palette, sheet) sit over content, so they use a solid
-     surface: a see-through one would let the text behind them read through. */
-  --overlay: #1a1d19;
   --island-blur: none;
   --island-border: transparent;
   --island-shadow: none;
@@ -47,7 +44,6 @@
   --frame: #0a0b0a;
   --island: rgba(27, 30, 26, 0.55);
   --island-2: rgba(26, 29, 25, 0.94);
-  --overlay: #1a1d19;
   --text: #c9cec8;
   --text-strong: #f0f2ee;
   --text-dim: #8b928a;
@@ -97,7 +93,6 @@
   --frame: #e2e5d9;
   --island: rgba(255, 255, 255, 0.82);
   --island-2: rgba(252, 253, 249, 0.95);
-  --overlay: #fcfdf9;
   --text: #34382f;
   --text-strong: #14170f;
   --text-dim: #6c7169;
@@ -130,7 +125,6 @@
   --frame: #100e0c;
   --island: rgba(36, 28, 24, 0.55);
   --island-2: rgba(33, 26, 22, 0.94);
-  --overlay: #211a16;
   --text: #d9cfc7;
   --text-strong: #f8efe6;
   --text-dim: #9c8f85;
@@ -166,7 +160,6 @@
   --frame: #000000;
   --island: #101110;
   --island-2: #171817;
-  --overlay: #171817;
   --text: #c6c8c4;
   --text-strong: #f2f3f0;
   --text-dim: #83867f;
@@ -497,8 +490,8 @@ body.theme-switching *::after {
   height: 18px;
 }
 /* Wordmark between the menu and the project chip. The SVG is filled with
-   currentColor, and the wordmark is plain white: it is the one piece of
-   chrome that does not take the theme's tint. */
+   currentColor, and the mark is plain white in the dark themes: it is the
+   one piece of chrome that does not take the accent. */
 .brand {
   display: inline-flex;
   align-items: center;
@@ -510,9 +503,9 @@ body.theme-switching *::after {
   opacity: 1;
 }
 /* A white wordmark on a white page is not a wordmark: the daylight theme
-   keeps the ink it already had. */
+   draws the mark in its charcoal ink instead. */
 [data-theme='paper'] .brand {
-  color: var(--text-strong);
+  color: #34382f;
 }
 .brand svg {
   display: block;
@@ -1074,7 +1067,9 @@ body.row-resizing {
   min-width: 208px;
   padding: 6px;
   border-radius: 12px;
-  background-color: var(--overlay);
+  background-color: var(--island-2);
+  -webkit-backdrop-filter: var(--island-blur);
+  backdrop-filter: var(--island-blur);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44), 0 0 0 1px var(--line);
   display: flex;
   flex-direction: column;
@@ -1638,12 +1633,14 @@ body.row-resizing {
   min-width: 232px;
   padding: 6px;
   border-radius: 12px;
-  background-color: var(--overlay);
+  background-color: var(--island-2);
   background-image: radial-gradient(
     130% 100% at 100% 0%,
     color-mix(in srgb, var(--accent) 6%, transparent),
     transparent 62%
   );
+  -webkit-backdrop-filter: var(--island-blur);
+  backdrop-filter: var(--island-blur);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44), 0 0 0 1px var(--line);
   display: flex;
   flex-direction: column;
@@ -1697,13 +1694,15 @@ body.row-resizing {
   max-height: calc(100vh - 16px);
   padding: 0;
   border-radius: 14px;
-  background-color: var(--overlay);
+  background-color: var(--island-2);
   background-image: radial-gradient(
       140% 90% at 100% -10%,
       color-mix(in srgb, var(--accent) 15%, transparent),
       transparent 62%
     ),
     radial-gradient(120% 80% at 0% 100%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 58%);
+  -webkit-backdrop-filter: var(--island-blur);
+  backdrop-filter: var(--island-blur);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--line);
   display: flex;
   flex-direction: column;
@@ -1830,7 +1829,9 @@ body.row-resizing {
 .sheet-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.52);
+  background: rgba(0, 0, 0, 0.44);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
 }
 .sheet {
   position: relative;
@@ -1841,12 +1842,14 @@ body.row-resizing {
   min-height: 0;
   border-radius: 16px;
   overflow: hidden;
-  background-color: var(--overlay);
+  background-color: var(--island-2);
   background-image: radial-gradient(
     130% 90% at 100% 0%,
     color-mix(in srgb, var(--accent) 12%, transparent),
     transparent 60%
   );
+  -webkit-backdrop-filter: var(--island-blur);
+  backdrop-filter: var(--island-blur);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--line);
   animation: sheet-in 160ms var(--ease-out) both;
 }
@@ -2386,12 +2389,14 @@ body.row-resizing {
   max-width: calc(100vw - 16px);
   padding: 6px;
   border-radius: 12px;
-  background-color: var(--overlay);
+  background-color: var(--island-2);
   background-image: radial-gradient(
     130% 100% at 100% 0%,
     color-mix(in srgb, var(--accent) 6%, transparent),
     transparent 62%
   );
+  -webkit-backdrop-filter: var(--island-blur);
+  backdrop-filter: var(--island-blur);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.44), 0 0 0 1px var(--line);
   display: flex;
   flex-direction: column;
@@ -2730,12 +2735,14 @@ button:active svg,
   min-height: 0;
   border-radius: 14px;
   overflow: hidden;
-  background-color: var(--overlay);
+  background-color: var(--island-2);
   background-image: radial-gradient(
     130% 100% at 100% 0%,
     color-mix(in srgb, var(--accent) 10%, transparent),
     transparent 62%
   );
+  -webkit-backdrop-filter: var(--island-blur);
+  backdrop-filter: var(--island-blur);
   box-shadow: 0 26px 62px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--line);
   animation: palette-in var(--base) var(--ease-out) both;
 }

@@ -9,10 +9,7 @@ All notable changes to Moirai are documented here. The format follows
 ### Changed
 
 - The wordmark is white in every dark shell theme instead of following the
-  accent; the daylight theme keeps a dark mark so it stays readable.
-- Popovers, the command palette and the settings sheet paint a flat surface
-  instead of layering a backdrop blur: they are already near-opaque, and the
-  blur was what made opening a menu flash.
+  accent, and charcoal in the daylight theme so it stays readable there.
 
 ### Fixed
 
