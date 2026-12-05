@@ -4,13 +4,16 @@ All notable changes to Moirai are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.1] — 2026-12-05
+
+Small release: the terminal stopped following the shell theme.
 
 ### Changed
 
 - The terminal ignores the shell theme entirely: the island that holds it is
   one charcoal surface from header to screen, with pill tabs in the editor's
   style, so shell output and ANSI colours no longer shift between themes.
+  The right-docked terminal gets the same surface.
 
 ## [0.2.0] — 2026-12-03
 
@@ -68,5 +71,6 @@ First working shell.
   (status, remote, commit).
 - Island layout, resizable panels, and persisted theme/layout settings.
 
+[0.2.1]: https://github.com/Andiewitz/MCode/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Andiewitz/MCode/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Andiewitz/MCode/releases/tag/v0.1.0
