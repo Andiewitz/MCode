@@ -4,6 +4,13 @@ All notable changes to Moirai are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The build watches `client/` now, so editing the frontend rebuilds the UI it
+  embeds instead of leaving an old one inside an already-built binary.
+
 ## [0.2.1] — 2026-12-05
 
 Small release: the terminal stopped following the shell theme.
