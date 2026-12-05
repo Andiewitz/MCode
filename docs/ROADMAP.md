@@ -63,6 +63,10 @@ Header wordmark pass across all four themes is documented in `docs/screenshots/`
 
 Not started. Ordered by how much each closes the gap to a real IDE.
 
+Out of scope, not merely pending: macOS and Windows support. Moirai stays a
+Linux `x86_64` application against WebKitGTK 4.1 — see the `Platform` section
+of the README for the exact versions.
+
 - [ ] LSP bridge (JSON-RPC over stdio): diagnostics, completion, hover,
       definition; start with TypeScript/JavaScript
 - [ ] Filesystem watcher (`notify` + debounce) so the tree, index and git panel

@@ -8,8 +8,9 @@ Electron, no Node runtime, no frontend build step.
 [![CI](https://github.com/Andiewitz/MCode/actions/workflows/ci.yml/badge.svg)](https://github.com/Andiewitz/MCode/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Rust](https://img.shields.io/badge/rust-1.96%2B-orange.svg)
+![Platform](https://img.shields.io/badge/platform-Linux%20x86__64-informational)
 
-[Features](#features) · [How the index works](#how-the-index-works) · [Install](#install) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Features](#features) · [How the index works](#how-the-index-works) · [Platform](#platform) · [Install](#install) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -22,9 +23,12 @@ quick-open, search, and the explorer — is driven by one ignore-aware file walk
 that asks git what belongs to the project, instead of guessing at directory
 names.
 
-It is an alpha (v0.2.0), Linux-first, and roughly 1,500 lines of Rust behind
-5,000 lines of vanilla JavaScript. That smallness is the point: it is a place
-to try IDE ideas without shipping a browser with them.
+It is an alpha (v0.2.0) and **Linux-only**: the only builds that exist are
+`x86_64` Linux packages, and nothing here has been compiled or run on macOS or
+Windows. [Platform](#platform) lists the exact versions it is built and tested
+against. It is roughly 1,900 lines of Rust behind 5,500 lines of vanilla
+JavaScript — that smallness is the point: a place to try IDE ideas without
+shipping a browser with them.
 
 ## Features
 
@@ -87,13 +91,47 @@ The Rust side is a small crate with unit tests that `git init` a temporary
 repository and assert that ignored files stay out of both the index and the
 results.
 
+## Platform
+
+Moirai is a **Linux application on `x86_64`**. macOS and Windows are not
+supported — not tested, not built in CI, and never run. The only
+platform-specific code is `open_url` (`xdg-open` / `open` / `cmd /C start`);
+terminal cleanup reaches for Unix process groups through `libc` behind
+`cfg(unix)`, so a Windows shell would need real work before it could be
+trusted.
+
+The table is the version set it is developed and tested against, not a
+minimum-version promise:
+
+| Component | Version | Notes |
+| --- | --- | --- |
+| Linux distribution | Debian 13 (trixie) | the machine it is developed on |
+| WebKitGTK | 2.54.0 | the webview; Tauri 2 needs `libwebkit2gtk-4.1` |
+| GTK | 3.24.49 | Tauri 2 targets GTK 3, not GTK 4 |
+| Tauri | 2.12.5 | `tauri-build` and `tauri-plugin-dialog` on 2.x |
+| Rust | 1.96.0 | to build; no MSRV is declared in `Cargo.toml` |
+| Node.js | 24.22.0 | only for `node --test client/test/*.test.js` |
+| Monaco | 0.52.2 | vendored in `client/vendor/monaco` |
+| xterm.js | 6.x | vendored in `client/vendor/xterm`, with its fit addon |
+| portable-pty | 0.9.0 | terminal sessions |
+| App version | 0.2.0 | `Cargo.toml`, `tauri.conf.json`, `CHANGELOG.md` |
+
+The bundles are built by CI on GitHub's `ubuntu-24.04` runner, so the `.deb`
+depends on `libwebkit2gtk-4.1-0`; a distribution that only packages WebKitGTK
+4.0 cannot run it. `aarch64` is not built.
+
 ## Install
 
-Prebuilt Linux packages (`.deb`, `.AppImage`) are attached to each
-[release](https://github.com/Andiewitz/MCode/releases). Expand **Assets** and
-pick the one for your distribution.
+Each release carries two Linux `x86_64` packages — expand **Assets**:
 
-From source:
+- `Moirai_0.2.0_amd64.deb` — Debian/Ubuntu, needs `libwebkit2gtk-4.1-0`
+- `Moirai_0.2.0_amd64.AppImage` — any distribution with WebKitGTK 4.1;
+  `chmod +x` and run it
+
+There is nothing for macOS or Windows.
+
+From source, with Rust 1.96+ and the Tauri 2 system libraries listed under
+[Platform](#platform):
 
 ```sh
 # Debian/Ubuntu build dependencies

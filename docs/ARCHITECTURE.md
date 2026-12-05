@@ -85,9 +85,17 @@ the slow parts in Rust.**
 
 ## 2. MCode today
 
-MCode is a **Tauri v2** desktop app: one Rust process hosts the operating
+MCode is a **Tauri 2.12.5** desktop app: one Rust process hosts the operating
 system webview and serves a static frontend from `client/`. There is no
 Node.js, no bundler, and no frontend framework.
+
+It targets **Linux `x86_64` only**, against WebKitGTK `2.54.0` (`webkit2gtk-4.1`)
+and GTK `3.24.49`, built with Rust `1.96.0` on Debian 13. macOS and Windows are
+unsupported: CI builds no artifact for them and nothing has been run there. The
+cross-platform code is Tauri itself and `open_url`'s three `cfg(target_os)`
+branches; terminal process-group cleanup is `libc` behind `cfg(unix)`, which is
+what a Windows port would have to rework first. `README.md` carries the full
+version table.
 
 ### 2.1 Process model
 
@@ -119,6 +127,8 @@ Properties:
   the webview loads them directly.
 - **IPC is the only boundary.** The frontend calls `invoke(command, args)`
   and listens to backend events.
+- **One platform.** Linux `x86_64` with WebKitGTK 4.1 is the only target that
+  is built and run; there are no cross-platform shells here to keep in sync.
 
 ### 2.2 Directory map
 
