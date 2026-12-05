@@ -122,6 +122,9 @@ export function createShell({ getLayout, getTerminal, getRootPath, onOutputRead 
   }
 
   function renderBottomTabs() {
+    // The CSS paints the whole island charcoal while the terminal shows;
+    // Problems and Output keep the themed surface.
+    bottomIsland.dataset.view = bottomTab;
     for (const [key, btn] of Object.entries(bottomTabBtns)) {
       btn.classList.toggle('on', key === bottomTab);
       btn.setAttribute('aria-selected', key === bottomTab ? 'true' : 'false');

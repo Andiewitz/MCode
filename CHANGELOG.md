@@ -4,6 +4,14 @@ All notable changes to Moirai are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The terminal ignores the shell theme entirely: the island that holds it is
+  one charcoal surface from header to screen, with pill tabs in the editor's
+  style, so shell output and ANSI colours no longer shift between themes.
+
 ## [0.2.0] — 2026-12-03
 
 The release that made the project model trustworthy: one ignore-aware file

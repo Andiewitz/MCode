@@ -1369,14 +1369,38 @@ body.row-resizing {
 }
 /* The terminal is the one surface that ignores the shell theme: a fixed
    charcoal panel, so shell output stays readable and ANSI colours stop
-   shifting when the theme (or the accent) changes. */
+   shifting when the theme (or the accent) changes. The island that holds it
+   becomes charcoal whole -- header, tab strip and screen -- so the terminal
+   is one surface instead of a card nested inside a themed card. */
+#bottom-island[data-view='terminal'],
+#app[data-term-dock='right'] #right-island {
+  background-color: #121412;
+  background-image: none;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+#bottom-island[data-view='terminal'] .bt,
+#bottom-island[data-view='terminal'] .ib,
+#app[data-term-dock='right'] #right-island .ib {
+  color: #8b928a;
+}
+#bottom-island[data-view='terminal'] .ttl,
+#app[data-term-dock='right'] #right-island .ttl {
+  color: #c9cec8;
+}
+#bottom-island[data-view='terminal'] .bt:hover,
+#bottom-island[data-view='terminal'] .ib:hover,
+#app[data-term-dock='right'] #right-island .ib:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f0f2ee;
+}
+#bottom-island[data-view='terminal'] .bt.on,
+#app[data-term-dock='right'] #right-island .ib.on {
+  background: rgba(181, 206, 165, 0.16);
+  color: #f0f2ee;
+}
 #terminal-view {
-  padding: 6px 10px 10px;
+  padding: 0 11px 11px;
   overflow: hidden;
-  margin: 2px 6px 8px;
-  background: #121412;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 .term-tabs {
   display: flex;
@@ -1462,8 +1486,6 @@ body.row-resizing {
   flex: 1;
   min-height: 0;
   position: relative;
-  background: #121412;
-  border-radius: 6px;
 }
 #terminal-host .xterm,
 #terminal-host .xterm-viewport {
