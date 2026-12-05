@@ -1367,16 +1367,24 @@ body.row-resizing {
 .bottom-view.hidden {
   display: none;
 }
+/* The terminal is the one surface that ignores the shell theme: a fixed
+   charcoal panel, so shell output stays readable and ANSI colours stop
+   shifting when the theme (or the accent) changes. */
 #terminal-view {
-  padding: 4px 16px 14px;
+  padding: 6px 10px 10px;
   overflow: hidden;
+  margin: 2px 6px 8px;
+  background: #121412;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 .term-tabs {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   flex: none;
-  padding-bottom: 6px;
+  height: 32px;
+  padding: 0 2px 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1386,26 +1394,40 @@ body.row-resizing {
 .term-tabs.hidden {
   display: none;
 }
+/* Terminal tabs are the editor's pills, painted in the terminal's own charcoal:
+   the panel behind them never changes colour, so neither can they. */
 .term-tab {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 6px;
   height: 26px;
-  padding: 0 3px 0 10px;
-  border-radius: 7px;
-  color: var(--text-dim);
-  font-size: 11.5px;
+  padding: 0 4px 0 11px;
+  border-radius: 9px;
+  color: #8b928a;
+  font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
+  transition:
+    background-color var(--fast) ease-out,
+    color var(--fast) ease-out,
+    box-shadow var(--fast) ease,
+    transform var(--fast) var(--ease-out);
 }
 .term-tab:hover {
-  background: var(--hover);
-  color: var(--text-strong);
+  background: rgba(255, 255, 255, 0.07);
+  color: #c9cec8;
 }
 .term-tab.on {
-  background: var(--accent-soft);
-  color: var(--text-strong);
+  background: linear-gradient(
+    180deg,
+    rgba(181, 206, 165, 0.16),
+    rgba(181, 206, 165, 0.05)
+  );
+  color: #f0f2ee;
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px rgba(181, 206, 165, 0.24);
 }
 .term-tab-label {
   max-width: 150px;
@@ -1418,16 +1440,19 @@ body.row-resizing {
   border-radius: 4px;
   display: grid;
   place-items: center;
-  color: var(--text-dim);
-  opacity: 0;
+  color: inherit;
+  opacity: 0.55;
+  transition:
+    opacity var(--fast) ease-out,
+    background-color var(--fast) ease-out;
 }
 .term-tab:hover .term-tab-close,
 .term-tab.on .term-tab-close {
   opacity: 1;
 }
 .term-tab-close:hover {
-  background: var(--line);
-  color: var(--text-strong);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f0f2ee;
 }
 .term-tab-close svg {
   width: 10px;
@@ -1437,6 +1462,8 @@ body.row-resizing {
   flex: 1;
   min-height: 0;
   position: relative;
+  background: #121412;
+  border-radius: 6px;
 }
 #terminal-host .xterm,
 #terminal-host .xterm-viewport {
@@ -1455,7 +1482,7 @@ body.row-resizing {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--text-dim);
+  color: #8b928a;
   font-size: 12px;
 }
 #output-log {

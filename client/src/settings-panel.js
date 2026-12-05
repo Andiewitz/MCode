@@ -161,7 +161,6 @@ export function createSettingsPanel({ getEditor, getTerminal, closeSiblings }) {
     document.body.style.setProperty('--accent', theme.accent);
     document.body.style.setProperty('--accent-ink', accentInk(theme.accent));
     document.querySelector('meta[name="color-scheme"]').content = isLight() ? 'light' : 'dark';
-    getTerminal()?.setTheme(theme.theme);
     const editorTheme = theme.editorTheme === 'prettier' ? `prettier-${theme.theme}` : theme.theme;
     getEditor()?.setTheme(editorTheme);
     sync();

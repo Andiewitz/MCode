@@ -44,7 +44,7 @@ shipping a browser with them.
 | **Terminal** | Real PTYs via `portable-pty`, multiple sessions, dockable bottom or right; process-group cleanup so no orphan shells survive |
 | **Problems** | Monaco markers aggregated, sorted by severity, click to jump |
 | **Palette** | `Ctrl+Shift+P` runs the app's own commands |
-| **Theming** | Four shell palettes and editor themes that either match the shell or follow Prettier's colours |
+| **Theming** | Four shell palettes and editor themes that either match the shell or follow Prettier's colours; the terminal ignores all of it and stays one charcoal surface, so shell output looks the same everywhere |
 
 | Search | Git |
 | --- | --- |

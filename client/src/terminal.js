@@ -1,87 +1,31 @@
 import { invoke, listen, ipcAvailable } from './ipc.js';
 import { closeIcon } from './icons.js';
 
-const PALETTES = {
-  dark: {
-    background: '#121412',
-    foreground: '#C9CEC8',
-    cursor: '#B5CEA5',
-    cursorAccent: '#121412',
-    selectionBackground: '#2D3529',
-    black: '#121412',
-    red: '#F07B7B',
-    green: '#9ACD8F',
-    yellow: '#E2B872',
-    blue: '#7FB6F0',
-    magenta: '#CF9AD0',
-    cyan: '#6FC2C8',
-    white: '#C9CEC8',
-    brightBlack: '#8B928A',
-    brightRed: '#F07B7B',
-    brightGreen: '#9ACD8F',
-    brightYellow: '#E2B872',
-    brightBlue: '#7FB6F0',
-    brightMagenta: '#CF9AD0',
-    brightCyan: '#6FC2C8',
-    brightWhite: '#F0F2EE',
-  },
-  paper: {
-    background: '#FBFCF8',
-    foreground: '#34382F',
-    cursor: '#4E653F',
-    cursorAccent: '#FBFCF8',
-    selectionBackground: '#DCE7D3',
-    black: '#1C1F1A',
-    red: '#B83A34',
-    green: '#2C7A3F',
-    yellow: '#8A6200',
-    blue: '#2A5FB0',
-    magenta: '#8A3F8F',
-    cyan: '#226B72',
-    white: '#3B3F39',
-    brightBlack: '#6C7169',
-    brightRed: '#B83A34',
-    brightGreen: '#2C7A3F',
-    brightYellow: '#8A6200',
-    brightBlue: '#2A5FB0',
-    brightMagenta: '#8A3F8F',
-    brightCyan: '#226B72',
-    brightWhite: '#14170F',
-  },
-  ember: {
-    background: '#171210',
-    foreground: '#D9CFC7',
-    cursor: '#E2A277',
-    cursorAccent: '#171210',
-    selectionBackground: '#3A2A22',
-    black: '#171210',
-    red: '#F0806E',
-    green: '#A9CF95',
-    yellow: '#E2B872',
-    blue: '#8FB8F0',
-    magenta: '#D29AD0',
-    cyan: '#8FC7BC',
-    white: '#D9CFC7',
-    brightBlack: '#9C8F85',
-    brightRed: '#F0806E',
-    brightGreen: '#A9CF95',
-    brightYellow: '#E2B872',
-    brightBlue: '#8FB8F0',
-    brightMagenta: '#D29AD0',
-    brightCyan: '#8FC7BC',
-    brightWhite: '#F8EFE6',
-  },
-};
-
-// Graphite keeps Default's ANSI hues on a near-black surface.
-PALETTES.graphite = {
-  ...PALETTES.dark,
-  background: '#0B0C0B',
-  foreground: '#C6C8C4',
-  cursorAccent: '#0B0C0B',
-  white: '#C6C8C4',
-  brightBlack: '#83867F',
-  brightWhite: '#F2F3F0',
+// The terminal keeps one charcoal surface in every theme. Shell output reads
+// better light-on-dark, and a fixed palette stops ANSI colours from shifting
+// when the shell theme changes — it is the one surface that ignores the theme.
+const TERM_THEME = {
+  background: '#121412',
+  foreground: '#C9CEC8',
+  cursor: '#B5CEA5',
+  cursorAccent: '#121412',
+  selectionBackground: '#2D3529',
+  black: '#121412',
+  red: '#F07B7B',
+  green: '#9ACD8F',
+  yellow: '#E2B872',
+  blue: '#7FB6F0',
+  magenta: '#CF9AD0',
+  cyan: '#6FC2C8',
+  white: '#C9CEC8',
+  brightBlack: '#8B928A',
+  brightRed: '#F07B7B',
+  brightGreen: '#9ACD8F',
+  brightYellow: '#E2B872',
+  brightBlue: '#7FB6F0',
+  brightMagenta: '#CF9AD0',
+  brightCyan: '#6FC2C8',
+  brightWhite: '#F0F2EE',
 };
 
 function loadScript(src) {
@@ -149,7 +93,6 @@ export function createTerminal({ host, tabs, onStatus }) {
   let activeId = null;
   let seq = 0;
   let counter = 0;
-  let theme = 'dark';
   let lastCwd = null;
   let emptyEl = null;
   let unlistenExit = null;
@@ -319,7 +262,7 @@ export function createTerminal({ host, tabs, onStatus }) {
       fontFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, 'Cascadia Mono', monospace",
       fontSize: 12.5,
       lineHeight: 1.2,
-      theme: PALETTES[theme] ?? PALETTES.dark,
+      theme: TERM_THEME,
     });
     const Fit = FitAddon?.FitAddon || FitAddon;
     const fitAddon = typeof Fit === 'function' ? new Fit() : null;
@@ -436,13 +379,6 @@ export function createTerminal({ host, tabs, onStatus }) {
     fit();
   }
 
-  function setTheme(next) {
-    theme = next;
-    for (const inst of instances) {
-      if (inst.term) inst.term.options.theme = PALETTES[theme] ?? PALETTES.dark;
-    }
-  }
-
   function dispose() {
     for (const inst of instances) {
       inst.resizeObserver?.disconnect();
@@ -455,5 +391,5 @@ export function createTerminal({ host, tabs, onStatus }) {
     unlistenExit?.then?.((f) => f?.());
   }
 
-  return { start: show, show, add, remove, fit, runCommand, resetAll, setTheme, dispose };
+  return { start: show, show, add, remove, fit, runCommand, resetAll, dispose };
 }
