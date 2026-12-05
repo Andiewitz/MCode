@@ -20,6 +20,10 @@ export function createPopover({ element, anchor, render, place, closeSiblings })
     // A reopen during the close animation cancels it.
     closeToken += 1;
     clearTimeout(closeTimer);
+    // Hide the popover before its rows change: a reopen that interrupts the
+    // close would otherwise paint one frame of the old content, and the
+    // measurement below has to happen while nothing can be composited.
+    element.classList.add('placing');
     element.classList.remove('closing');
     closeSiblings?.();
     render?.();
@@ -29,9 +33,8 @@ export function createPopover({ element, anchor, render, place, closeSiblings })
     );
     // Measure and place while the popover is still invisible. A fixed element
     // that has no coordinates yet lays out at its static position, and WebKit
-    // can composite that first frame (with its backdrop blur) before the
-    // coordinates land, which reads as a flash in the wrong spot.
-    element.classList.add('placing');
+    // can composite that first frame before the coordinates land, which reads
+    // as a flash in the wrong spot.
     element.classList.remove('hidden');
     place?.(anchor.getBoundingClientRect(), element);
     element.getBoundingClientRect(); // flush the placement before the reveal
